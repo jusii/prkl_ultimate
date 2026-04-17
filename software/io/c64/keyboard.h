@@ -45,6 +45,8 @@ public:
 #define KEY_CTRL_N 0x0E
 #define KEY_CTRL_O 0x0F
 #define KEY_CTRL_V 0x16
+#define KEY_CTRL_X 0x18
+#define KEY_CTRL_Z 0x1A
 
 // Combinations that cannot use their ASCII control code, because that code is
 // already a discrete key here. C= plus a digit has no ASCII control code at
