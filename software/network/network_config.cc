@@ -18,7 +18,7 @@ struct t_cfg_definition network_config[] = {
     { CFG_NETWORK_PASSWORD,        CFG_TYPE_STRPASS,    "Network Password",                 "%s", NULL,       3, 31, (int)"" },
     { 0xFE,                        CFG_TYPE_SEP,        "",                                 "",   NULL,       0,  0, 0 },
     { 0xFE,                        CFG_TYPE_SEP,        "Services",                         "",   NULL,       0,  0, 0 },
-#if COMMODORE
+#if COMMERCIAL
     { CFG_NETWORK_ULTIMATE_IDENT_SERVICE, CFG_TYPE_ENUM,"Ultimate Ident Service",           "%s", en_dis,     0,  1, 0 },
     { CFG_NETWORK_ULTIMATE_DMA_SERVICE, CFG_TYPE_ENUM,  "Ultimate DMA Service",             "%s", en_dis,     0,  1, 0 },
     { CFG_NETWORK_TELNET_SERVICE,   CFG_TYPE_ENUM,      "Telnet Remote Menu Service",       "%s", en_dis,     0,  1, 0 },

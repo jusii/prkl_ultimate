@@ -4,7 +4,7 @@
 #include "pattern.h"
 #include "u64.h"
 
-#if COMMODORE
+#if COMMERCIAL
 #define HOSTNAME      "commoserve.files.commodore.net"
 #else
 #define HOSTNAME      "hackerswithstyle.se"
@@ -15,7 +15,7 @@
 #define URL_ENTRIES   "/leet/search/entries"
 #define URL_DOWNLOAD  "/leet/search/bin"
 
-#if COMMODORE
+#if COMMERCIAL
 #define CLIENTID "Commodore"
 #else
 #define CLIENTID "Spiffy"
@@ -42,7 +42,7 @@ int Assembly :: connect_to_server(void)
     InitReqMessage(&this->response);
     this->response.usedAsResponseFromServer = 1;
 
-#if U64==2 && !COMMODORE
+#if U64==2 && !COMMERCIAL
     if (!(U64II_BLACKBOARD & 1)) {
         return -1;
     }

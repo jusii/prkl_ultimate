@@ -169,7 +169,7 @@ void init_flash_disk(void)
 
     flashdisk_blk = new BlockDevice_Flash(flash);
 
-#if COMMODORE
+#if COMMERCIAL
     flashdisk_node = new FileDevice(flashdisk_blk, "Flash", "Internal Memory");
 #else
     flashdisk_node = new FileDevice(flashdisk_blk, "Flash", "Flash Disk");

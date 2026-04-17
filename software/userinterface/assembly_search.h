@@ -94,7 +94,7 @@ public:
     {
         // name, group, handle, event, date*, category*, subcat*, rating*, type*, repo*, latest, sort, order
         if (children.get_elements() == 0) {
-#if COMMODORE
+#if COMMERCIAL
             children.append(new BrowsableStatic("\em  CommoServe File Search"));
 #else
             children.append(new BrowsableStatic("\em  Assembly 64 Query Form"));
@@ -116,7 +116,7 @@ public:
                 }
             }
             children.append(new BrowsableStatic(""));
-#if COMMODORE
+#if COMMERCIAL
             children.append(new BrowsableQueryField("$", NULL));
             children.append(new BrowsableStatic(""));
             children.append(new BrowsableStatic("You agree you have a necessary license"));
@@ -308,7 +308,7 @@ public:
     }
 
     void create_task_items(void) {
-#ifndef COMMODORE
+#ifndef COMMERCIAL
         taskItemCategory->append(new Action("New Search", S_OpenSearch, 0, 0));
 #endif
     }

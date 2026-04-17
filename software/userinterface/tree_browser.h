@@ -121,7 +121,7 @@ public:
     // what state_root still points at otherwise, so cd() would compare state
     // against a state the browser can never be in.
     void replace_root_state(TreeBrowserState *s);
-#if COMMODORE
+#if COMMERCIAL
     void draw_help_footer(void);
 #endif
 

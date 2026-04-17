@@ -425,7 +425,7 @@ void ContextMenu :: redraw()
 
 void ContextMenu :: draw()
 {
-#if COMMODORE
+#if COMMERCIAL
 	if (!window) {
 		return;
 	}

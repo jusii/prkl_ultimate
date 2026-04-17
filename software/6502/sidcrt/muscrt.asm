@@ -599,7 +599,7 @@ songlengths     .binclude 'songlengths.asm'
 colorCodes      .byte $90, $05, $1c, $9f, $9c, $1e, $1f, $9e, $81, $95, $96, $97, $98, $99, $9a, $9b;
 
                 .enc 'screen'
-.if COMMODORE
+.if COMMERCIAL
 screenData1     .text '  *** THE C-64 ULTIMATE MUS PLAYER ***  '
 .else
 screenData1     .text '  *** THE ULTIMATE C-64 MUS PLAYER ***  '

@@ -273,7 +273,7 @@ void WiFi :: RunModeThread()
             netstack->set_mac_address(my_mac);
             netstack->start(); // always starts in link down state
             state = eWifi_NotConnected;
-#if COMMODORE
+#if COMMERCIAL
             wifi_is_connected(conn); // == 0) {
             //     if (conn) {
             //         wifi_modem_enable(true); // take control!
@@ -420,7 +420,7 @@ void WiFi :: freeBuffer(command_buf_t *buf)
     uart->FreeBuffer(buf);
 }
 
-#if COMMODORE
+#if COMMERCIAL
 void WiFi ::getAccessPointItems(Browsable *parent, IndexedList<Browsable *> &list)
 {
     ultimate_ap_records_t *aps = &wifi_aps;

@@ -74,7 +74,7 @@ static const char *helptext =
         "  Left:     Activate\n"
         "  Right:    Leave menu / Back\n"
         "\n"
-#if COMMODORE
+#if COMMERCIAL
         "F1:         Action Menu\n"
         "F3:         Page up\n"
         "F5:         Page down\n"
@@ -89,7 +89,7 @@ static const char *helptext =
         "F2:         Enter Advanced Settings\n"
     #ifndef RECOVERYAPP
         "F4:         Show System Information\n"
-#if COMMODORE
+#if COMMERCIAL
         "F6:         CommoServe File Search\n"
 #else
         "F6:         Search Assembly64\n"
@@ -130,8 +130,8 @@ static const char *helptext =
 		"\nRUN/STOP to close this window.";
 
 /* Configuration */
-#if COMMODORE
-static       char *colors[] = { "Commodore Blue", "Ultimate Black", "Commodore 1", "Commodore 2", "Commodore 3", "C128 Style" };
+#if COMMERCIAL
+static       char *colors[] = { "Retro 64 Blue", "Ultimate Black", "Retro 1", "Retro 2", "Retro 3", "Retro 128 Gray" };
 #else
 static       char *colors[] = { "Standard Blue", "Ultimate Black", "C128 Style"  };
 #endif
@@ -146,10 +146,10 @@ struct t_cfg_definition user_if_config[] = {
 #if U64
     { CFG_USERIF_ITYPE,      CFG_TYPE_ENUM,   "Interface Type",       "%s", itype,   0,  1, 0 },
 #endif
-#if COMMODORE && !RECOVERYAPP
+#if COMMERCIAL && !RECOVERYAPP
     { CFG_USERIF_NAVIGATION, CFG_TYPE_ENUM,   "Navigation Style",     "%s", navstyles, 0,  1, 1 },
     { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", (const char**)colors,  0,  5, 0 },
-#elif COMMODORE
+#elif COMMERCIAL
     { CFG_USERIF_NAVIGATION, CFG_TYPE_ENUM,   "Navigation Style",     "%s", navstyles, 0,  1, 0 },
     { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", (const char**)colors,  0,  5, 1 },
 #else
@@ -158,7 +158,7 @@ struct t_cfg_definition user_if_config[] = {
 #endif
 //    { CFG_USERIF_WORDWRAP,   CFG_TYPE_ENUM,   "Wordwrap text viewer", "%s", en_dis,  0,  1, 1 },
 
-#ifndef COMMODORE
+#ifndef COMMERCIAL
     { CFG_USERIF_START_HOME, CFG_TYPE_ENUM,   "Enter Home on Startup", "%s", en_dis, 0,  1, 0 },
 #endif
     { CFG_USERIF_HOME_DIR,   CFG_TYPE_STRING, "Home Directory",        "%s", NULL, 0, 31, (int)"" },
@@ -170,7 +170,7 @@ struct t_cfg_definition user_if_config[] = {
     { 0xFE, CFG_TYPE_SEP, "Temp Folder", "", NULL, 0, 0, 0 },
     { CFG_USERIF_TEMP_AUTO_CLEANUP, CFG_TYPE_ENUM, "Temp Auto Cleanup", "%s", en_dis, 0, 1, 1 },
     { CFG_USERIF_TEMP_USE_CACHE_SUBFOLDER, CFG_TYPE_ENUM, "Temp Subfolders", "%s", en_dis, 0, 1, 1 },
-#if COMMODORE
+#if COMMERCIAL
     { CFG_USERIF_PRKL_BANNER, CFG_TYPE_ENUM,   "Prkl Banner Hotkeys",   "%s", off_on, 0, 1, 1 },
 #endif
     { CFG_TYPE_END,           CFG_TYPE_END,    "", "", NULL, 0, 0, 0 }         
@@ -194,8 +194,8 @@ UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
     heap_info = false;
     prkl_banner_hotkeys = true;
 
-    logo_title[0] = "\x14\x15\x17\e1 COMMODORE 64 ";
-    logo_title[1] = "\e6\x18\x16\e2\x19 \eR\e1\x1a ULTIMATE \x1a\er ";
+    logo_title[0] = "\e2    SIXTY FOUR ";
+    logo_title[1] = "  \eR\e1\x1a  ULTIMATE  \x1a\er ";
     logo_color[0] = 6;
     logo_color[1] = 2;
     customize();
@@ -250,7 +250,7 @@ typedef struct {
     int config;
 } t_scheme_colors;
 
-#if COMMODORE
+#if COMMERCIAL
 t_scheme_colors schemes[] = {
     { 6, 14,  1, 1, 14, 1,  6,  6, 7 },
     { 0,  0, 12, 1, 6,  0, 12,  6, 7 },
@@ -293,7 +293,7 @@ void UserInterface :: effectuate_settings(void)
     config_save  = cfg->get_value(CFG_USERIF_CFG_SAVE);
     filename_overflow_squeeze = cfg->get_value(CFG_USERIF_FILENAME_OVERFLOW_SQUEEZE);
     navmode      = cfg->get_value(CFG_USERIF_NAVIGATION);
-#if COMMODORE
+#if COMMERCIAL
     prkl_banner_hotkeys = cfg->get_value(CFG_USERIF_PRKL_BANNER) != 0;
 #else
     prkl_banner_hotkeys = false;
@@ -709,7 +709,7 @@ void UserInterface :: set_screen_title()
     int width = screen->get_size_x();
     int height = screen->get_size_y();
 
-#if COMMODORE
+#if COMMERCIAL
     if (logo) {
         screen->clear();
         char color_code[3] = "\e6";
@@ -975,7 +975,7 @@ int UserInterface :: keymapper(int c, keymap_options_t map)
             }
         }
     }
-#if COMMODORE
+#if COMMERCIAL
     switch(c) {
     case KEY_F1: c = KEY_TASKS; break;
     case KEY_F3: c = KEY_PAGEUP; break;

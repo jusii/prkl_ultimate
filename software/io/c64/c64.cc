@@ -80,7 +80,7 @@ struct t_cfg_definition c64_config[] = {
     { CFG_BUS_SHARING_IRQ, CFG_TYPE_ENUM, "Bus Sharing - Interrupts",     "%s", bus_sharing,  0,  2, 2 },
 #endif
     { CFG_C64_FASTRESET, CFG_TYPE_ENUM,   "Fast Reset",                   "%s", en_dis,     0,  1, 0 },
-#if U64 && COMMODORE
+#if U64 && COMMERCIAL
     { CFG_C64_KERNFILE, CFG_TYPE_STRFUNC, "Kernal ROM",                   "%s", (const char **)C64 :: list_kernals, 0, 30, (int)"" },
     { CFG_C64_BASIFILE, CFG_TYPE_STRFUNC, "Basic ROM",                    "%s", (const char **)C64 :: list_basics, 0, 30, (int)"" },
     { CFG_C64_CHARFILE, CFG_TYPE_STRFUNC, "Char ROM",                     "%s", (const char **)C64 :: list_chars, 0, 30, (int)"" },
@@ -135,7 +135,7 @@ C64::C64()
 
     register_store(0x43363420, "C64 and Cartridge Settings", c64_config);
     cfg->set_alt_name("Cartridge and ROM Settings");
-#if COMMODORE
+#if COMMERCIAL
     cfg->set_sort_order(SORT_ORDER_CFG_CARTROM);
 #else
     cfg->set_sort_order(SORT_ORDER_CFG_MEM);
@@ -317,7 +317,7 @@ void C64::set_emulation_flags(void)
 {
     cart_def *def = &current_cart_def;
 
-#if COMMODORE
+#if COMMERCIAL
     // Registers are only written when their value changes; rewriting them with
     // the value they already hold is avoided.
     uint8_t reu_size = cfg->get_value(CFG_C64_REU_SIZE);
@@ -401,7 +401,7 @@ void C64::set_emulation_flags(void)
 // Two asserts further down compile their line number into the firmware. From
 // here on each build counts lines the way its reference does: the official
 // 1.2.1 source and the upstream file.
-#if COMMODORE
+#if COMMERCIAL
 #line 367
 #else
 #line 354
@@ -1148,7 +1148,7 @@ void C64::init_system_roms(void)
     C64_KERNAL_ENABLE = 0;
     
 #if U64
-#if COMMODORE
+#if COMMERCIAL
     extern uint8_t _kernal_901227_03_bin_start[];
     extern uint8_t _basic_bin_start[];
     extern uint8_t _characters_901225_01_bin_start[];

@@ -14,7 +14,7 @@ static const char *product_name[] = {
     "Ultimate II+",
     "Ultimate II+L",
     "Ultimate 64",
-#if COMMODORE
+#if COMMERCIAL
     "C64 Ultimate (MK1)",
     "C64 Ultimate",
 #else
@@ -29,7 +29,7 @@ static const char *product_hostname[] = {
     "Ultimate-IIp",
     "Ultimate-IIpL",
     "Ultimate-64",
-#if COMMODORE
+#if COMMERCIAL
     "C64-Ultimate-MK1",
     "C64-Ultimate",
 #else    
@@ -55,7 +55,7 @@ const char *getBoardRevision(void)
 
     switch (rev) {
     case 0x10:
-#if COMMODORE
+#if COMMERCIAL
         return "C64U V2.5 (TI HDMI)";
 #else
         return "U64 V2.5 (TI HDMI)";
@@ -70,7 +70,7 @@ const char *getBoardRevision(void)
         return "U64 V1.4 (Std/Elite)";
     case 0x15:
         return "U64E V2.0 (Early Proto)";
-#if COMMODORE
+#if COMMERCIAL
     case 0x16:
         return "C64U V2.1 (Null Series)";
     case 0x17:

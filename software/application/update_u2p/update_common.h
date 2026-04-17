@@ -255,7 +255,7 @@ static void check_flash_disk()
             break;
         case FR_DIR_NOT_EMPTY: // it may be OKAY, but we can ask the user if they want to reformat it
             if(user_interface->popup(
-#if COMMODORE
+#if COMMERCIAL
                     "Reformat Flash Memory? (Recommended)",
 #else
                     "Reformat Flash Disk?",

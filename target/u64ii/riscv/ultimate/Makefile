@@ -8,11 +8,11 @@ MABI  ?= ilp32
 # The core has no divider: link libraries built without the M extension
 LIBMARCH ?= rv32i
 
-# COMMODORE=1 builds the C64 Ultimate firmware, COMMODORE=0 the stock one
-COMMODORE ?= 1
-ifeq ($(COMMODORE),1)
-FLAVOUR_OPTIONS  = -DCOMMODORE=1
-FLAVOUR_LAUNCHER = commodore_menu.cc
+# COMMERCIAL=1 builds the C64 Ultimate firmware, COMMERCIAL=0 the stock one
+COMMERCIAL ?= 1
+ifeq ($(COMMERCIAL),1)
+FLAVOUR_OPTIONS  = -DCOMMERCIAL=1
+FLAVOUR_LAUNCHER = main_menu.cc
 FLAVOUR_LEDS     = led_strip_c64u.cc bling_board.cc
 FLAVOUR_6502     =
 FLAVOUR_BIN      = raminit.bin characters.901225-01.bin kernal.901227-03.bin
@@ -283,10 +283,10 @@ mps_png.o: mps_png.cc
 	@$(CPP) -MM $(PATH_INC) $< >$(OUTPUT)/$(@F:.o=.d)
 
 $(PATH_SW)/6502/sidcrt/target/sidcrt.bin::
-	make -C $(PATH_SW)/6502/sidcrt COMMODORE=$(COMMODORE)
+	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=$(COMMERCIAL)
 
 $(PATH_SW)/6502/sidcrt/target/muscrt.bin::
-	make -C $(PATH_SW)/6502/sidcrt COMMODORE=$(COMMODORE)
+	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=$(COMMERCIAL)
 
 $(PATH_SW)/6502/sidcrt/target/musplayer.bin::
-	make -C $(PATH_SW)/6502/sidcrt COMMODORE=$(COMMODORE)
+	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=$(COMMERCIAL)

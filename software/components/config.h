@@ -29,7 +29,7 @@
 
 #define CFG_FILEPATH "/flash/config"
 // Groups
-#if COMMODORE
+#if COMMERCIAL
 #define SORT_ORDER_HDR_VIDEO    100
 #define SORT_ORDER_CFG_VIDEO    110 //
 #define SORT_ORDER_CFG_CLOCK    150 //

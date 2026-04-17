@@ -132,7 +132,7 @@ public:
 
 };
 
-#if COMMODORE
+#if COMMERCIAL
 // Short names for the pages of the settings menu
 struct t_config_page_alias {
     const char *name;
@@ -176,7 +176,7 @@ inline const char *config_page_alias(const char *name)
 class BrowsableConfigStore: public Browsable
 {
     ConfigStore *store;
-#if COMMODORE
+#if COMMERCIAL
     const char *alias;
 #endif
     IndexedList<Browsable *> children;
@@ -185,11 +185,11 @@ class BrowsableConfigStore: public Browsable
             children(4, NULL)
     {
         store = s;
-#if COMMODORE
+#if COMMERCIAL
         alias = NULL;
 #endif
     }
-#if COMMODORE
+#if COMMERCIAL
     void setAlias(const char *a)
     {
         alias = a;
@@ -221,7 +221,7 @@ class BrowsableConfigStore: public Browsable
 
     const char *getName()
     {
-#if COMMODORE
+#if COMMERCIAL
         if (alias) {
             return alias;
         }
@@ -253,7 +253,7 @@ class BrowsableConfigStore: public Browsable
 class BrowsableConfigGroup: public Browsable
 {
     ConfigGroup *group;
-#if COMMODORE
+#if COMMERCIAL
     const char *alias;
 #endif
     IndexedList<Browsable *> children;
@@ -262,11 +262,11 @@ class BrowsableConfigGroup: public Browsable
             children(4, NULL)
     {
         group = g;
-#if COMMODORE
+#if COMMERCIAL
         alias = NULL;
 #endif
     }
-#if COMMODORE
+#if COMMERCIAL
     void setAlias(const char *a)
     {
         alias = a;
@@ -293,7 +293,7 @@ class BrowsableConfigGroup: public Browsable
 
     const char *getName()
     {
-#if COMMODORE
+#if COMMERCIAL
         if (alias) {
             return alias;
         }
@@ -355,7 +355,7 @@ public:
     IndexedList<Browsable *> *getSubItems(int &error)
     {
         if (children.get_elements() == 0) {
-#if COMMODORE
+#if COMMERCIAL
             children.append(new BrowsableHeader("Video Settings", SORT_ORDER_HDR_VIDEO));
             children.append(new BrowsableHeader("Audio Settings", SORT_ORDER_HDR_AUDIO));
             children.append(new BrowsableHeader("System Settings", SORT_ORDER_HDR_SYSTEM));

@@ -41,7 +41,7 @@ public:
     }
 
     void getDisplayString(char *buffer, int width, UserInterface *ui) {
-#if COMMODORE
+#if COMMERCIAL
         sprintf(buffer, "%8s%#s \e\x0d%s", "FTP", width-18, "Remote FTP Servers", "Ready");
 #else
         sprintf(buffer, "%8s%#s \e\x0d%s", "Ftp", width-18, "Remote FTP Servers", "Ready");

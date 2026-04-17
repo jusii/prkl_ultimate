@@ -49,7 +49,7 @@ AssemblySearch :: ~AssemblySearch()
 void AssemblySearch :: init(Screen *screen, Keyboard *k) // call on root!
 {
 	this->screen = screen;
-#if COMMODORE
+#if COMMERCIAL
 	draw_help_footer();
 #endif
 	window = new Window(screen, (screen->get_size_x() - 40) >> 1, 2, 40, screen->get_size_y()-3);
@@ -121,7 +121,7 @@ int AssemblySearch :: handle_key(int c)
             state->down(window->get_size_y()/2);
             break;
         case KEY_TASKS:
-            ret = MENU_CLOSE; // do nothing in the non-commodore mode
+            ret = MENU_CLOSE; // do nothing in the non-commercial mode
             break;
         case KEY_HELP: 
             state->refresh = true;

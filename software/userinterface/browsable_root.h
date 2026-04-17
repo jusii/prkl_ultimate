@@ -258,7 +258,7 @@ public:
             char sel = getSelection() ? '\x13' : ' ';
             if (info->is_directory()) {
                 extra = squeezeToDisplayString(info->lfname, tmp_buffer, display_space, squeeze_option);
-#if COMMODORE
+#if COMMERCIAL
                 sprintf(buffer, "%#s\eC DIR%c", display_space + extra, tmp_buffer, sel);
 #else
                 sprintf(buffer, "%#s\eJ DIR%c", display_space + extra, tmp_buffer, sel);
@@ -343,7 +343,7 @@ public:
                 }
             }
             // Also list network interfaces. Todo: Make these part of the objects_with_root_entry
-#ifndef COMMODORE
+#ifndef COMMERCIAL
             for(int i=0; i < NetworkInterface :: getNumberOfInterfaces(); i++) {
                 children.append(new BrowsableNetwork(this, i));
             }

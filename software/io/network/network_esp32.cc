@@ -108,7 +108,7 @@ void NetworkLWIP_WiFi :: getDisplayString(int index, char *buffer, int width)
 
 void NetworkLWIP_WiFi :: getSubItems(Browsable *parent, IndexedList<Browsable *> &list, int &error)
 {
-#if COMMODORE
+#if COMMERCIAL
     wifi.getAccessPointItems(parent, list);
 #else
     if (wifi.getAccessPointItems(parent, list) == 0) {
@@ -301,7 +301,7 @@ void NetworkLWIP_WiFi :: cfg_show_aps(UserInterface *intf, ConfigItem *it)
     wifi.sendEvent(EVENT_RESCAN);
     BrowsableWifiAPList *broot = new BrowsableWifiAPList(); // new root!
     TreeBrowser *tb = new TreeBrowser(intf, broot);
-#ifndef COMMODORE
+#ifndef COMMERCIAL
     tb->has_border = true;
 #endif
     tb->allow_exit = true;

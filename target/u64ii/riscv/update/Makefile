@@ -6,11 +6,11 @@ ARCHITECTURE = riscv
 MARCH ?= rv32i
 MABI  ?= ilp32
 PRODFAMILY = U64MK2
-# COMMODORE=1 builds the C64 Ultimate updater, COMMODORE=0 the stock one
-COMMODORE ?= 1
-ifeq ($(COMMODORE),1)
+# COMMERCIAL=1 builds the C64 Ultimate updater, COMMERCIAL=0 the stock one
+COMMERCIAL ?= 1
+ifeq ($(COMMERCIAL),1)
 PRODNAME   = C64\ Ultimate
-FLAVOUR_OPTIONS = -DCOMMODORE=1
+FLAVOUR_OPTIONS = -DCOMMERCIAL=1
 else
 #PRODNAME   = Ultimate\ 64-II
 FLAVOUR_OPTIONS =
@@ -147,7 +147,7 @@ LINKMETHOD = ld
 
 include ../../../common/rules.mk
 
-ifeq ($(COMMODORE),1)
+ifeq ($(COMMERCIAL),1)
 # The C64 Ultimate web page is the stock one with a few texts replaced
 $(OUTPUT)/index.html: $(PATH_SW)/../html/index.html $(PATH_SW)/../html/index_c64u.sed
 	@mkdir -p $(OUTPUT)

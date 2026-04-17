@@ -99,12 +99,12 @@ void update_esp32(void)
 
 void do_update(void)
 {
-#if COMMODORE
+#if COMMERCIAL
     setup("\033\025** Commodore 64 Ultimate Updater **\n\033\037");
 #else
     setup("\033\025** Ultimate 64 Elite-II Updater **\n\033\037");
 #endif
-#if COMMODORE
+#if COMMERCIAL
     if (U64II_BLACKBOARD) {
         console_print(screen, "\n\eJYou seem to be running this firmware  \n"
                               "update on a board that is not from    \n"

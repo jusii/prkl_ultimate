@@ -183,7 +183,7 @@ static SemaphoreHandle_t resetSemaphore;
 #define CFG_VIC_TEST          0xA9
 #define CFG_HDMI_TX_SWING     0xAB
 #define CFG_HDMI_RESOLUTION   0xAC
-#if COMMODORE
+#if COMMERCIAL
 #define CFG_MODEL             0xAD
 #endif
 
@@ -267,7 +267,7 @@ const char *scan_modes[] = {
 
 const char *stereo_addr[] = { "Off", "A5", "A6", "A7", "A8", "A9" };
 const char *sid_split[] = { "Off", "1/2 (A5)", "1/2 (A6)", "1/2 (A7)", "1/2 (A8)", "1/4 (A5,A6)", "1/4 (A5,A8)", "1/4 (A7,A8)" };
-#if COMMODORE
+#if COMMERCIAL
 static const char *models[] = { "BASIC Beige", "Starlight Edition", "Founders Edition" };
 static const char *iec_modes[] = { "All Connected", "C64U <-> Internal", "Ext. <-> Int.", "C64U <-> External" };
 #else
@@ -330,7 +330,7 @@ static const char *speeds_u64[]   = { " 1", " 2", " 3", " 4", " 5", " 6", " 8", 
 static const char *speeds_u64ii[] = { " 1", " 2", " 3", " 4", " 6", " 8", "10", "12", "14", "16", "20", "24", "32", "40", "48", "64" };
 // The order of these must match the POWERON_MODE_* defines of the control module
 static const char *poweron_modes[] = { "Off", "On", "Last State" };
-#if COMMODORE
+#if COMMERCIAL
 static const char *speed_regs[] = { "Off", "Manual", "C64U Turbo Registers", "TurboEnable Bit", "a", "b" };
 #else
 static const char *speed_regs[] = { "Off", "Manual", "U64 Turbo Registers", "TurboEnable Bit", "a", "b" };
@@ -357,7 +357,7 @@ dc 0c 11 00 00 9e 01 1d  00 72 51 d0 1e 20 6e 28
 */
 
 struct t_cfg_definition u64_cfg[] = {
-#if COMMODORE
+#if COMMERCIAL
     { CFG_MODEL,                CFG_TYPE_ENUM, "C64U Model",                   "%s", models,       0,  2, 1 },
     { CFG_SYSTEM_MODE,          CFG_TYPE_ENUM, "System Mode",                  "%s", color_sel,    0,  5, 0 },
 #else
@@ -457,7 +457,7 @@ struct t_cfg_definition u64_mixer_cfg[] = {
     { CFG_MIXER3_VOL,           CFG_TYPE_ENUM, "Vol Socket 2",                 "%s", volumes,      0, 30, 24 },
     { CFG_MIXER4_VOL,           CFG_TYPE_ENUM, "Vol Sampler L",                "%s", volumes,      0, 30, 24 },
     { CFG_MIXER5_VOL,           CFG_TYPE_ENUM, "Vol Sampler R",                "%s", volumes,      0, 30, 24 },
-#if COMMODORE
+#if COMMERCIAL
     { CFG_MIXER6_VOL,           CFG_TYPE_ENUM, "Vol Drive 1",                  "%s", volumes,      0, 30, 0 },
     { CFG_MIXER7_VOL,           CFG_TYPE_ENUM, "Vol Drive 2",                  "%s", volumes,      0, 30, 0 },
     { CFG_MIXER8_VOL,           CFG_TYPE_ENUM, "Vol Tape Read",                "%s", volumes,      0, 30, 0 },
@@ -985,7 +985,7 @@ U64Config :: U64Config() : SubSystem(SUBSYSID_U64)
             case 0x0E: // ctrl-n
                 cfg->set_value(CFG_SYSTEM_MODE, 1);
                 break;
-#if COMMODORE
+#if COMMERCIAL
             case 0x02: // ctrl-b
                 cfg->set_value(CFG_MODEL, 0);
                 break;
@@ -1118,7 +1118,7 @@ void U64Config :: effectuate_settings()
     setCpuSpeed(cfg->find_item(CFG_SPEED_REGS));
 
     //printf("U64Config :: effectuate_settings()\n");
-#if COMMODORE
+#if COMMERCIAL
     uint8_t sp_vol = cfg->get_value(CFG_SPEAKER_VOL);
     U2PIO_SPEAKER_EN = sp_vol ? (sp_vol << 1) | 0x01 : 0;
 #else
@@ -2934,7 +2934,7 @@ void U64Config :: late_init_palette(void *obj, void *param)
     }
 }
 
-#if COMMODORE
+#if COMMERCIAL
 #include "bling_board.h"
 #endif
 void U64Config :: setup_config_menu(void)
@@ -2954,7 +2954,7 @@ void U64Config :: setup_config_menu(void)
 //    grp->append(cfg->find_item(CFG_CHROMA_DELAY)->set_item_altname("Chroma Delay Tuning"));
 
     grp = ConfigGroupCollection :: getGroup(GROUP_NAME_LEDS, SORT_ORDER_CFG_LEDS);
-#if COMMODORE
+#if COMMERCIAL
     if (!BLINGBOARD_INSTALLED) { // No Bling Board => standard power LED
         grp->append(ConfigItem :: heading("Power LED"));
     } else {
@@ -3004,7 +3004,7 @@ void U64Config :: setup_config_menu(void)
     grp->append(cfg->find_item(CFG_SUPERCPU_DET));
 
     grp = ConfigGroupCollection :: getGroup("Machine Tweaks", SORT_ORDER_CFG_TWEAKS);
-#if COMMODORE
+#if COMMERCIAL
     grp->append(cfg->find_item(CFG_MODEL));
 #endif
     grp->append(cfg->find_item(CFG_IEC_BURST_EN));
@@ -3065,7 +3065,7 @@ void U64Config :: DetermineOverlaySettings(t_video_mode mode, t_hdmi_mode hdmimo
     }
 }
 
-#if COMMODORE
+#if COMMERCIAL
 int U64Config :: get_model(void)
 {
     if(!BLINGBOARD_INSTALLED)
