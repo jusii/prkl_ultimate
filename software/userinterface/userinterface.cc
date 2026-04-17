@@ -822,6 +822,7 @@ int UserInterface :: choice(const char *msg, const char **choices, int count)
             break;
         }
     }
+    box->deinit();
     delete box;
     // Return values are 1 based, unless it's an error
     if (!ret && !host->exists()) {
