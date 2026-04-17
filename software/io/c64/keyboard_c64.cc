@@ -12,6 +12,7 @@
 #include "timers.h"
 #endif
 
+uint8_t g_joyswap = 0; // global joystick swap flag
 uint8_t wasd_to_joy = 0; // overwritten by U64_config, if it exists
 
 const uint8_t modifier_map[] = {
@@ -215,6 +216,7 @@ void Keyboard_C64 :: scan(void)
     uint8_t mtrx = 0x40;
     uint8_t col, row, key = 0xFF;
     uint8_t mod = 0;
+    uint8_t j = 0;
     bool joy = false;
     bool software_joy_only = false;
     bool keyboard_pressed = false;
@@ -243,32 +245,53 @@ void Keyboard_C64 :: scan(void)
     BLING_RX_FLAGS = 0x01; // disable shift lock in bling board
 #endif
 
-    *row_register = 0xFF;
-    *row_register = 0xFF;
-
-    // Scan Joystick Port 2 first
-    *col_register = 0xFF; // deselect keyboard for pure joystick scan
-    *col_register = 0XFF; // delay
-
-    row = *joy_register;
-    row = *joy_register;
 #if U64 && !RECOVERYAPP
     JoystickOutput::instance().snapshot(injected_joy1, injected_joy2);
 #endif
-    if((row & 0x1F) != 0x1F) {
-        if     (!(row & 0x01)) { joy_shift_flag = 0x01; joy_mtrx = 0x07; }
-        else if(!(row & 0x02)) { joy_shift_flag = 0x00; joy_mtrx = 0x07; }
-        else if(!(row & 0x04)) { joy_shift_flag = 0x01; joy_mtrx = 0x02; }
-        else if(!(row & 0x08)) { joy_shift_flag = 0x00; joy_mtrx = 0x02; }
-        else if(!(row & 0x10)) { joy_shift_flag = 0x00; joy_mtrx = 0x01; }
 
-        software_joy_only = !joystick_blocks_keyboard(row, injected_joy2);
-        if (!software_joy_only) {
-            joy = true;
-            shift_flag = joy_shift_flag;
-            mtrx = joy_mtrx;
+#if U64 == 2
+    // check both joysticks
+    for (j=0;(j<2)&&(!joy);j++) {
+        U64II_KEYB_JOY  = j;
+        C64_PLD_JOYCTRL = (j ^ 1);
+        C64_PADDLE_SWAP = j;
+#endif
+
+        *row_register = 0xFF;
+        *row_register = 0xFF;
+
+        // Scan Joystick Port 2 first
+        *col_register = 0xFF; // deselect keyboard for pure joystick scan
+        *col_register = 0XFF; // delay
+
+        row = *joy_register;
+        row = *joy_register;
+        if((row & 0x1F) != 0x1F) {
+            if     (!(row & 0x01)) { joy_shift_flag = 0x01; joy_mtrx = 0x07; }
+            else if(!(row & 0x02)) { joy_shift_flag = 0x00; joy_mtrx = 0x07; }
+            else if(!(row & 0x04)) { joy_shift_flag = 0x01; joy_mtrx = 0x02; }
+            else if(!(row & 0x08)) { joy_shift_flag = 0x00; joy_mtrx = 0x02; }
+            else if(!(row & 0x10)) { joy_shift_flag = 0x00; joy_mtrx = 0x01; }
+
+            // The port the user selected is the one upstream compares with the
+            // injected port 2 state; the other port is compared with port 1.
+            if (!joystick_blocks_keyboard(row, (j == g_joyswap) ? injected_joy2 : injected_joy1)) {
+                software_joy_only = true;
+            } else {
+                joy = true;
+                shift_flag = joy_shift_flag;
+                mtrx = joy_mtrx;
+            }
         }
+#if U64 == 2
     }
+
+    // restore user's joystick swap setting
+    j = g_joyswap;
+    U64II_KEYB_JOY  = j;
+    C64_PLD_JOYCTRL = (j ^ 1);
+    C64_PADDLE_SWAP = j;
+#endif
 
     // Physical joystick activity shares matrix lines with the keyboard and must keep
     // the old precedence. REST-owned port 2 activity should not starve the local keyboard.

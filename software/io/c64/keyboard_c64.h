@@ -12,6 +12,7 @@
 #else
 #define KEYBOARD_C64_TIMER_SCAN 0
 #endif
+extern uint8_t g_joyswap;
 
 #define KEY_BUFFER_SIZE 16
 
