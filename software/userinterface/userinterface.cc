@@ -236,7 +236,7 @@ const t_scheme_colors schemes[] = {
     { 6, 14,  1, 0, 14, 0,  6,  6, 7 },
     { 6, 14, 15, 1, 14, 0,  6,  6, 7 },
     { 6, 14,  0, 1, 14, 0,  6,  6, 7 },
-    { 13,11, 15,13, 0,  0, 15, 12, 7 },
+    { 13,11, 15,13, 0,  1, 15, 12, 7 },
 };
 #define SCHEME_TELNET 1 // for telnet always use black
 #else
