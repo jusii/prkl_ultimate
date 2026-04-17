@@ -434,6 +434,15 @@ void Window :: reverse_mode(int r)
 
 void Window :: output(char c) {
 	parent->output(c);
+#ifdef RECOVERYAPP // ifdef probably not needed, but let's be safe...
+    if (c == '\n') {
+        move_cursor(0, cursor_y+1);
+    }
+    else
+    if (c == '\r') {
+        move_cursor(0, cursor_y);
+    }
+#endif
 }
 
 void Window :: output(const char *string)
@@ -550,6 +559,19 @@ int console_print(Screen *s, const char *fmt, ...)
 	if(s) {
 	    ret = _my_vprintf(Screen :: _put, (void **)s, fmt, ap);
 	}
+    va_end(ap);
+    return (ret);
+}
+
+int window_print(Window *w, const char *fmt, ...)
+{
+    va_list ap;
+    int ret = -1;
+
+    va_start(ap, fmt);
+    if(w) {
+        ret = _my_vprintf(Window :: _put, (void **)w, fmt, ap);
+    }
     va_end(ap);
     return (ret);
 }
