@@ -1,5 +1,6 @@
 #include "userinterface.h"
 #include <stdio.h>
+#include <malloc.h>
 
 #if !defined(RUNS_ON_PC) && !defined(RECOVERYAPP)
 #include "c64.h"
@@ -179,6 +180,7 @@ UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
     filename_overflow_squeeze = 0;
     menu_response_to_action = MENU_NOP;
     logo = use_logo;
+    heap_info = false;
     register_store(CFG_USERIF_STORE_ID, "User Interface Settings", user_if_config);
     cfg->set_sort_order(SORT_ORDER_CFG_USERIF);
     effectuate_registered_settings();
@@ -953,4 +955,18 @@ const char *UserInterface :: function_key_for(int action) const
 void UserInterface :: help()
 {
     run_editor(helptext, strlen(helptext));
+}
+
+void UserInterface :: show_heap_info()
+{
+    if (!heap_info)
+        return;
+    // Show heap information, just overwrite the status line.
+    // Simple solution to help with leak hunting...
+    screen->move_cursor(0, screen->get_size_y()-1);
+    struct mallinfo mi = mallinfo();
+    char buffer[80];
+    sprintf(buffer, "\er\033\035heap: alloc=%-7u, avail=%-7u\e1 ",
+            (uint32_t) mi.uordblks, (uint32_t) mi.fordblks);
+    screen->output(buffer);
 }

@@ -87,6 +87,7 @@ public:
 
     int config_save, filename_overflow_squeeze, navmode;
     bool logo;
+    bool heap_info;
     GenericHost *host;
     Keyboard *keyboard;
     Screen *screen;
@@ -147,6 +148,8 @@ public:
         ACTIVE_SCREEN_MATRIX_BYTES = ACTIVE_SCREEN_MATRIX_CELLS * ACTIVE_SCREEN_MATRIX_PLANES
     };
     static bool copy_active_screen_matrix(uint8_t *dest, int dest_len);
+    void toggle_heap_info(void) { heap_info = !heap_info; }
+    void show_heap_info(void);
 
     UIObject *get_root_object(void) { return ui_objects[0]; }
 
