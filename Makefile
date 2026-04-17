@@ -422,3 +422,27 @@ u2pl_swonly: app_space_test openapi_check
 	@$(APP_SPACE) measure u2pl
 	@$(MAKE) -C target/u2plus_L/riscv/updater
 	@cp target/u2plus_L/riscv/updater/result/update.app ./update.u2l
+
+prerequisites:
+	@$(MAKE) -C tools
+	@$(MAKE) -C target/libs/riscv/lwip
+
+kickstart: prerequisites
+	@$(MAKE) -C target/u64ii/riscv/kickstart
+	@cp target/u64ii/riscv/kickstart/result/kickstart.app kickstart.ue2
+
+kickburn: prerequisites
+	@$(MAKE) -C target/u64ii/riscv/kickburn
+	@cp target/u64ii/riscv/kickburn/result/kickburn.app kickburn.ue2
+
+spiffy: kickstart kickburn
+
+spiffy_clean:
+	@$(MAKE) -C tools clean
+	@$(MAKE) -C target/libs/riscv/lwip clean
+	@$(MAKE) -C target/u64ii/riscv/ultimate clean
+	@$(MAKE) -C target/u64ii/riscv/kickstart clean
+	@$(MAKE) -C target/u64ii/riscv/kickburn clean
+	@rm -f kickstart.ue2 kickburn.ue2
+
+.PHONY: prerequisites kickstart kickburn spiffy spiffy_clean
