@@ -75,6 +75,7 @@ private:
     
     void set_screen_title(void);
     void set_available(bool enable);
+    void customize(void);
     int  pollFocussed(void);
     bool pollMenuButtonPush(void);
     void discardPendingMenuButton(void);
@@ -88,6 +89,8 @@ public:
     int config_save, filename_overflow_squeeze, navmode;
     bool logo;
     bool heap_info;
+    char* logo_title[2];
+    int logo_color[2];
     GenericHost *host;
     Keyboard *keyboard;
     Screen *screen;
