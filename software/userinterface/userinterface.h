@@ -44,6 +44,7 @@
 #define CFG_USERIF_COLORSCHEME 0x0E
 #define CFG_USERIF_TEMP_AUTO_CLEANUP 0x0F
 #define CFG_USERIF_TEMP_USE_CACHE_SUBFOLDER 0x10
+#define CFG_USERIF_PRKL_BANNER 0x40 // prkl: kept clear of the upstream numbering
 
 typedef enum {
     e_keymap_default,
@@ -89,6 +90,7 @@ public:
     int config_save, filename_overflow_squeeze, navmode;
     bool logo;
     bool heap_info;
+    bool prkl_banner_hotkeys;
     char* logo_title[2];
     int logo_color[2];
     GenericHost *host;
