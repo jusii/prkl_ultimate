@@ -1,3 +1,6 @@
+# Local-only docs and notes (project knowledge lives elsewhere, not in this repo)
+/doc/prkl/
+
 **/*.a
 **/*.bin
 **/*.bit
@@ -304,3 +307,4 @@ python/grab*
 fpga/cpu_unit/rvlite/vhdl_source/bootrom_pkg_u2.vhd
 fpga/cpu_unit/rvlite/vhdl_source/bootrom_pkg_u2_loader.vhd
 .gstack/
+
