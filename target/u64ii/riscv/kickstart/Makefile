@@ -5,13 +5,16 @@ ARCHITECTURE = riscv
 # CPU architecture and ABI
 MARCH ?= rv32i
 MABI  ?= ilp32
+# Header of the .cfw file: the family and product the loader is offered to
+PRODFAMILY = U64MK2
+PRODNAME   = C64\ Ultimate
 
 include ../../../common/environment.mk
 
 FPGA_PATH ?= $(PATH_SW)/../external
 
 PRJ      =  kickstart
-FINAL    =  $(RESULT)/$(PRJ).app $(RESULT)/$(PRJ).elf $(OUTPUT)/$(PRJ).sim
+FINAL    =  $(RESULT)/$(PRJ).cfw $(RESULT)/$(PRJ).app $(RESULT)/$(PRJ).elf $(OUTPUT)/$(PRJ).sim
 CONFIRM_MSG ?= \"Kickstart\"
 
 SRCS_C   =	itu.c \

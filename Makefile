@@ -430,10 +430,12 @@ prerequisites:
 kickstart: prerequisites
 	@$(MAKE) -C target/u64ii/riscv/kickstart
 	@cp target/u64ii/riscv/kickstart/result/kickstart.app kickstart.ue2
+	@cp target/u64ii/riscv/kickstart/result/kickstart.cfw kickstart.cfw
 
 kickburn: prerequisites
 	@$(MAKE) -C target/u64ii/riscv/kickburn
 	@cp target/u64ii/riscv/kickburn/result/kickburn.app kickburn.ue2
+	@cp target/u64ii/riscv/kickburn/result/kickburn.cfw kickburn.cfw
 
 spiffy: kickstart kickburn
 
@@ -443,6 +445,6 @@ spiffy_clean:
 	@$(MAKE) -C target/u64ii/riscv/ultimate clean
 	@$(MAKE) -C target/u64ii/riscv/kickstart clean
 	@$(MAKE) -C target/u64ii/riscv/kickburn clean
-	@rm -f kickstart.ue2 kickburn.ue2
+	@rm -f kickstart.ue2 kickburn.ue2 kickstart.cfw kickburn.cfw
 
 .PHONY: prerequisites kickstart kickburn spiffy spiffy_clean

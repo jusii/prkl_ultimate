@@ -14,20 +14,31 @@ done
 
 docker run --rm -v "$(pwd)":/__w ghcr.io/gideonz/riscv:latest make "${TARGETS[@]}"
 
-VERSION=$(sed -n 's/^#define[[:space:]]\+APPL_VERSION_NUMBER[[:space:]]\+"\([^"]*\)".*/\1/p' software/application/versions.h)
+VERSION=$(sed -n 's/^#define[[:space:]]\+APPL_VERSION_NUMBER[[:space:]]\+"\([^"]*\)".*/\1/p' software/application/versions.h | head -n 1)
 
+# Each patch comes as .ue2 and as .cfw: the same loader, the .cfw with the
+# product header that units with the larger FPGA require.
 for t in "${TARGETS[@]}"; do
-    case "$t" in
-        kickstart|spiffy)
-            [ -f kickstart.ue2 ] && mv -f kickstart.ue2 "Prkl_SoftPatch_${VERSION}.ue2"
-            ;;
-    esac
-    case "$t" in
-        kickburn|spiffy)
-            [ -f kickburn.ue2 ] && mv -f kickburn.ue2 "Prkl_FlashPatch_${VERSION}.ue2"
-            ;;
-    esac
+    for ext in ue2 cfw; do
+        case "$t" in
+            kickstart|spiffy)
+                [ -f kickstart.$ext ] && mv -f kickstart.$ext "Prkl_SoftPatch_${VERSION}.$ext"
+                ;;
+        esac
+        case "$t" in
+            kickburn|spiffy)
+                [ -f kickburn.$ext ] && mv -f kickburn.$ext "Prkl_FlashPatch_${VERSION}.$ext"
+                ;;
+        esac
+        # The full updater also rewrites the FPGA, the Wi-Fi module and the
+        # ROMs. It is a development tool, not a release file.
+        case "$t" in
+            u64ii)
+                [ -f update.$ext ] && mv -f update.$ext "INTERNAL_Prkl_FullUpdate_${VERSION}.$ext"
+                ;;
+        esac
+    done
 done
 
 echo "Built version: $VERSION"
-ls -la Prkl_*.ue2 2>/dev/null || true
+ls -la Prkl_*_"${VERSION}".* INTERNAL_Prkl_*_"${VERSION}".* 2>/dev/null || true
