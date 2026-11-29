@@ -55,7 +55,11 @@ const char *getBoardRevision(void)
 
     switch (rev) {
     case 0x10:
+#if COMMODORE
+        return "C64U V2.5 (TI HDMI)";
+#else
         return "U64 V2.5 (TI HDMI)";
+#endif
     case 0x11:
         return "U64 V1.1 (Null Series)";
     case 0x12:
@@ -66,10 +70,17 @@ const char *getBoardRevision(void)
         return "U64 V1.4 (Std/Elite)";
     case 0x15:
         return "U64E V2.0 (Early Proto)";
+#if COMMODORE
+    case 0x16:
+        return "C64U V2.1 (Null Series)";
+    case 0x17:
+        return "C64U V2.5 (Mass Prod)";
+#else
     case 0x16:
         return "U64E V2.1 (Null Series)";
     case 0x17:
         return "U64E V2.2 (Mass Prod)";
+#endif
     }
     return "Unknown";
 }

@@ -6,7 +6,15 @@ ARCHITECTURE = riscv
 MARCH ?= rv32i
 MABI  ?= ilp32
 PRODFAMILY = U64MK2
+# COMMODORE=1 builds the C64 Ultimate updater, COMMODORE=0 the stock one
+COMMODORE ?= 1
+ifeq ($(COMMODORE),1)
+PRODNAME   = C64\ Ultimate
+FLAVOUR_OPTIONS = -DCOMMODORE=1
+else
 #PRODNAME   = Ultimate\ 64-II
+FLAVOUR_OPTIONS =
+endif
 
 include ../../../common/environment.mk
 
@@ -128,7 +136,7 @@ SRCS_NANO = nano_minimal.nan
 
 PATH_INC =  $(addprefix -I, $(VPATH))
 OPTIONS  = -march=$(MARCH) -mabi=$(MABI) -gdwarf-2 -ffunction-sections -DRISCV -Os -DOS -DUSB2513 -DRISC=1 -DSAFEMODE=1 -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000
-OPTIONS += -DCLOCK_FREQ=100000000 -DU64=2 -Wno-write-strings -fdata-sections -nostartfiles -mno-fdiv -DRECOVERYAPP=1
+OPTIONS += -DCLOCK_FREQ=100000000 -DU64=2 -Wno-write-strings -fdata-sections -nostartfiles -mno-fdiv -DRECOVERYAPP=1 $(FLAVOUR_OPTIONS)
 COPTIONS = $(OPTIONS) -std=gnu99
 CPPOPT   = $(OPTIONS) -std=gnu++11 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fpermissive
 LINK 	 = linker.x
@@ -138,6 +146,23 @@ LFLAGS   = --gc-sections
 LINKMETHOD = ld
 
 include ../../../common/rules.mk
+
+ifeq ($(COMMODORE),1)
+# The C64 Ultimate web page is the stock one with a few texts replaced
+$(OUTPUT)/index.html: $(PATH_SW)/../html/index.html $(PATH_SW)/../html/index_c64u.sed
+	@mkdir -p $(OUTPUT)
+	@sed -f $(PATH_SW)/../html/index_c64u.sed $< > $@
+
+index.o: $(OUTPUT)/index.html
+	@echo Converting $(<F) html to $(@F)..
+	@$(eval was := _binary_$(subst .,_,$(subst /,_,$(subst -,_,$<))))
+	@$(eval becomes := _$(subst .,_,$(subst -,_,$(<F))))
+	@$(OBJCOPY) -I binary -O $(ELFTYPE) --binary-architecture $(ARCHITECTURE) $< $(OUTPUT)/$@ \
+	--rename-section .data=.rodata,alloc,load,readonly,data,contents \
+	--redefine-sym $(was)_start=$(becomes)_start \
+	--redefine-sym $(was)_size=$(becomes)_size \
+	--redefine-sym $(was)_end=$(becomes)_end
+endif
 
 
 u64e2_50t.swp: $(FPGA_PATH)/u64e2_50t.bit

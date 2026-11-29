@@ -242,7 +242,13 @@ static void check_flash_disk()
         case FR_NO_FILE: // the only case we don't need to do anything
             break;
         case FR_DIR_NOT_EMPTY: // it may be OKAY, but we can ask the user if they want to reformat it
-            if(user_interface->popup("Reformat Flash Disk?", BUTTON_YES | BUTTON_NO) == BUTTON_YES) {
+            if(user_interface->popup(
+#if COMMODORE
+                    "Reformat Flash Memory? (Recommended)",
+#else
+                    "Reformat Flash Disk?",
+#endif
+                    BUTTON_YES | BUTTON_NO) == BUTTON_YES) {
                 console_print(screen, "\e7Formatting...\n");
                 reformat_flash_disk();
                 free = print_free_flash_blocks();

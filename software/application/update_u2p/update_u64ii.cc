@@ -99,7 +99,24 @@ void update_esp32(void)
 
 void do_update(void)
 {
+#if COMMODORE
+    setup("\033\025** Commodore 64 Ultimate Updater **\n\033\037");
+#else
     setup("\033\025** Ultimate 64 Elite-II Updater **\n\033\037");
+#endif
+#if COMMODORE
+    if (U64II_BLACKBOARD) {
+        console_print(screen, "\n\eJYou seem to be running this firmware  \n"
+                              "update on a board that is not from    \n"
+                              "Commodore. Please download and apply  \n"
+                              "the appropriate firmware for your     \n"
+                              "hardware.\n");
+        esp32.EnableRunMode();
+        vTaskDelay(2000);
+        wifi_command_init();
+        turn_off();
+    }
+#endif
     usb2.initHardware();
 
     Flash *flash2 = get_flash();
