@@ -20,6 +20,7 @@
 #define BRAND_SCHEME_NAMES       "Commodore Blue", "Ultimate Black", "Commodore 1", "Commodore 2", "Commodore 3", "C128 Style"
 #define BRAND_SEARCH_TITLE       "CommoServe File Search"
 #define BRAND_SEARCH_MENU_ITEM   "COMMOSERVE FILE SEARCH"
+#define BRAND_SEARCH_SERVER      "CommoServe"
 #define BRAND_UPDATER_TITLE      "Commodore 64 Ultimate Updater"
 #define BRAND_WRONG_BOARD_TEXT   "\n\eJYou seem to be running this firmware  \n" \
                                  "update on a board that is not from    \n" \
@@ -38,6 +39,7 @@
 #define BRAND_SCHEME_NAMES       "Retro 64 Blue", "Ultimate Black", "Retro 1", "Retro 2", "Retro 3", "Retro 128 Gray"
 #define BRAND_SEARCH_TITLE       "Internet File Search"
 #define BRAND_SEARCH_MENU_ITEM   "INTERNET FILE SEARCH"
+#define BRAND_SEARCH_SERVER      "Commercial Server"
 #define BRAND_UPDATER_TITLE      "SIXTY FOUR Ultimate Updater"
 #define BRAND_WRONG_BOARD_TEXT   "\n\eJYou seem to be running this firmware  \n" \
                                  "update on a board it was not made     \n" \

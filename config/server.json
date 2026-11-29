@@ -1,0 +1,23 @@
+{
+    "assembly64": [
+
+        {
+            "name":         "Assembly 64",
+            "host":         "hackerswithstyle.se",
+            "client-id":    "Spiffy"
+        },
+
+        {
+            "name":         "Commercial Server",
+            "host":         "commoserve.files.commodore.net",
+            "client-id":    "Commodore"
+        },
+
+        {
+            "name":         "My Home Server",
+            "host":         "192.168.1.64",
+            "port":         8000
+        }
+
+    ]
+}

@@ -7,6 +7,8 @@
 #include "context_menu.h"
 #include "subsys.h"
 #include "branding.h"
+
+struct SearchServer; // assembly.h; not included here, it redefines close()
 #include "json.h"
 #include "menu.h"
 #include "action.h"
@@ -63,6 +65,8 @@ public:
 class BrowsableAssemblyRoot: public Browsable
 {
     JSON *presets;
+    SearchServer *server;
+    mstring title;
 
     static SubsysResultCode_e new_search(SubsysCommand *cmd)
     {
@@ -76,10 +80,7 @@ class BrowsableAssemblyRoot: public Browsable
         return SSRET_OK;
     }
 public:
-    BrowsableAssemblyRoot()
-    {
-        presets = NULL;
-    }
+    BrowsableAssemblyRoot(SearchServer *s);
 
     ~BrowsableAssemblyRoot()
     {
@@ -95,11 +96,7 @@ public:
     {
         // name, group, handle, event, date*, category*, subcat*, rating*, type*, repo*, latest, sort, order
         if (children.get_elements() == 0) {
-#if COMMERCIAL
-            children.append(new BrowsableStatic("\em  " BRAND_SEARCH_TITLE));
-#else
-            children.append(new BrowsableStatic("\em  Assembly 64 Query Form"));
-#endif
+            children.append(new BrowsableStatic(title.c_str()));
             children.append(new BrowsableStatic(""));
             children.append(new BrowsableQueryField("name", NULL));
             children.append(new BrowsableQueryField("group", NULL));
@@ -256,7 +253,18 @@ extern AssemblyInGui assembly_gui;
 class AssemblyInGui : public ObjectWithMenu
 {
     TaskCategory *taskItemCategory;
-    BrowsableAssemblyRoot * root;
+
+    // The services on offer: the built-in ones, or those of
+    // /Flash/config/server.json. Filled on first use and then kept, with
+    // one search form per service.
+    enum { MAX_SERVERS = 8 };
+    static SearchServer *servers[MAX_SERVERS];
+    static const char *server_names[MAX_SERVERS];
+    static BrowsableAssemblyRoot *roots[MAX_SERVERS];
+    static int server_count;
+
+    static int load_custom_servers(void);
+    static int get_servers(void);
 
     static SubsysResultCode_e S_OpenSearch(SubsysCommand *cmd) {
         UserInterface *cmd_ui = cmd->user_interface;
@@ -266,7 +274,6 @@ class AssemblyInGui : public ObjectWithMenu
    
 public:
     AssemblyInGui() {
-        root = NULL;
         taskItemCategory = TasksCollection :: getCategory("Assembly 64", SORT_ORDER_ASSEMBLY);
     }
 
@@ -281,32 +288,34 @@ public:
                 cmd_ui->popup("No Valid Network Link", BUTTON_OK);
             return;
         }
+
+        int selection = 0;
+        int count = get_servers();
+        if (count > 1) {
+            selection = cmd_ui->choice(BRAND_SEARCH_TITLE, server_names, count);
+            if ((selection < 0) || (selection >= count)) {
+                return; // cancelled
+            }
+        }
+
         Screen *scr = cmd_ui->screen;
         scr->set_status("Connecting...", cmd_ui->color_status);
 
-        BrowsableAssemblyRoot *root = assembly_gui.getRoot();
+        BrowsableAssemblyRoot *root = assembly_gui.getRoot(selection);
         if (!root->isInitialized()) {
             if (cmd_ui)
                 cmd_ui->popup("Could not connect.", BUTTON_OK);
             return;
         }
 
-        AssemblySearch *search_window = new AssemblySearch(cmd_ui, assembly_gui.getRoot());
+        AssemblySearch *search_window = new AssemblySearch(cmd_ui, root);
         search_window->init(cmd_ui->screen, cmd_ui->keyboard);
         search_window->setCleanup();
         cmd_ui->activate_uiobject(search_window); // now we have focus
     }
 
-    BrowsableAssemblyRoot *getRoot()
-    {
-        if (!root) {
-            root = new BrowsableAssemblyRoot();
-        }
-        if (!root->isInitialized()) {
-            root->fetchPresets();
-        }
-        return root;
-    }
+    // Also makes the chosen service the one all following requests go to
+    BrowsableAssemblyRoot *getRoot(int selection);
 
     void create_task_items(void) {
 #ifndef COMMERCIAL

@@ -5,6 +5,10 @@
 #include "assembly_search.h"
 #include "assembly_entry.h"
 #include "assembly.h"
+#include "filemanager.h"
+#include "config.h"
+#include "json.h"
+#include "branding.h"
 
 /****************************/
 /* AssemblySearch UI Object */
@@ -379,8 +383,18 @@ void AssemblyResultsView :: get_entries()
 
 }
 
+BrowsableAssemblyRoot :: BrowsableAssemblyRoot(SearchServer *s)
+{
+    presets = NULL;
+    server = s;
+    title = "\em  ";
+    title += s->name;
+    title += " Search";
+}
+
 void BrowsableAssemblyRoot :: fetchPresets(void)
 {
+    assembly.select_server(server);
     presets = assembly.get_presets();
 }
 
@@ -412,6 +426,169 @@ IndexedList<Browsable *> *BrowsableQueryResult :: getSubItems(int &error)
         }
     }
     return &children;
+}
+
+/*
+ * The list of search services.
+ *
+ * Without a file there are two: Assembly 64 and the service of the official
+ * firmware. /Flash/config/server.json replaces the list:
+ *
+ * { "assembly64": [ { "name": "My Home Server", "host": "192.168.1.64",
+ *                     "port": 8000, "client-id": "Spiffy" }, ... ] }
+ *
+ * "name" and "host" are needed; "port", "client-id", "url-search",
+ * "url-patterns", "url-entries" and "url-download" have defaults.
+ */
+SearchServer *AssemblyInGui :: servers[AssemblyInGui :: MAX_SERVERS];
+const char *AssemblyInGui :: server_names[AssemblyInGui :: MAX_SERVERS];
+BrowsableAssemblyRoot *AssemblyInGui :: roots[AssemblyInGui :: MAX_SERVERS];
+int AssemblyInGui :: server_count = 0;
+
+#define SERVER_FILE_DIR   "/Flash/config"
+#define SERVER_FILE_NAME  "server.json"
+#define SERVER_FILE_MAX   4096
+#define SERVER_TEXT_MAX   96
+
+static SearchServer assembly64_server = {
+    "Assembly 64", "hackerswithstyle.se", ASSEMBLY_DEFAULT_PORT, "Spiffy",
+    ASSEMBLY_URL_SEARCH, ASSEMBLY_URL_PATTERNS, ASSEMBLY_URL_ENTRIES, ASSEMBLY_URL_DOWNLOAD,
+    NULL
+};
+
+static SearchServer commercial_server = {
+    BRAND_SEARCH_SERVER, "commoserve.files.commodore.net", ASSEMBLY_DEFAULT_PORT, "Commodore",
+    ASSEMBLY_URL_SEARCH, ASSEMBLY_URL_PATTERNS, ASSEMBLY_URL_ENTRIES, ASSEMBLY_URL_DOWNLOAD,
+    NULL
+};
+
+// A text field of one entry: the default when absent, NULL when unusable.
+// The result is a copy, or the default itself.
+static const char *server_text(JSON_Object *entry, const char *key, const char *fallback, bool is_path)
+{
+    JSON *j = entry->get(key);
+    if (!j) {
+        return fallback;
+    }
+    if (j->type() != eString) {
+        return NULL;
+    }
+    const char *text = ((JSON_String *)j)->get_string();
+    int len = text ? strlen(text) : 0;
+    if ((len == 0) || (len > SERVER_TEXT_MAX)) {
+        return NULL;
+    }
+    if (is_path && (text[0] != '/')) {
+        return NULL;
+    }
+    for (int i = 0; i < len; i++) {
+        // these end up in the request line and the headers
+        if (((unsigned char)text[i] < 0x20) || ((unsigned char)text[i] > 0x7E)) {
+            return NULL;
+        }
+        if (is_path && (text[i] == ' ')) {
+            return NULL;
+        }
+    }
+    return strdup(text);
+}
+
+int AssemblyInGui :: load_custom_servers(void)
+{
+    int count = 0;
+#ifndef RECOVERYAPP
+    if (ConfigManager :: getConfigManager()->get_safe_mode()) {
+        return 0;
+    }
+
+    char *text = (char *)malloc(SERVER_FILE_MAX);
+    if (!text) {
+        return 0;
+    }
+    uint32_t size = 0;
+    FRESULT fres = FileManager :: getFileManager()->load_file(SERVER_FILE_DIR, SERVER_FILE_NAME,
+            (uint8_t *)text, SERVER_FILE_MAX, &size);
+    if ((fres != FR_OK) || (size == 0)) {
+        free(text);
+        return 0;
+    }
+
+    JSON *obj = NULL;
+    convert_text_to_json_objects(text, (size_t)size, 512, &obj);
+    JSON *list = (obj && (obj->type() == eObject)) ? ((JSON_Object *)obj)->get("assembly64") : NULL;
+    if (list && (list->type() == eList)) {
+        JSON_List *l = (JSON_List *)list;
+        for (int i = 0; (i < l->get_num_elements()) && (count < MAX_SERVERS); i++) {
+            JSON *e = (*l)[i];
+            if (!e || (e->type() != eObject)) {
+                continue;
+            }
+            JSON_Object *entry = (JSON_Object *)e;
+            int port = ASSEMBLY_DEFAULT_PORT;
+            JSON *p = entry->get("port");
+            if (p && (p->type() == eInteger)) {
+                port = ((JSON_Integer *)p)->get_value();
+            }
+
+            SearchServer *s = new SearchServer;
+            s->name         = server_text(entry, "name",         NULL, false);
+            s->host         = server_text(entry, "host",         NULL, false);
+            s->client_id    = server_text(entry, "client-id",    assembly64_server.client_id, false);
+            s->url_search   = server_text(entry, "url-search",   ASSEMBLY_URL_SEARCH,   true);
+            s->url_patterns = server_text(entry, "url-patterns", ASSEMBLY_URL_PATTERNS, true);
+            s->url_entries  = server_text(entry, "url-entries",  ASSEMBLY_URL_ENTRIES,  true);
+            s->url_download = server_text(entry, "url-download", ASSEMBLY_URL_DOWNLOAD, true);
+            s->port         = (uint16_t)port;
+            s->presets      = NULL;
+
+            if (!s->name || !s->host || !s->client_id || !s->url_search || !s->url_patterns ||
+                !s->url_entries || !s->url_download || (port < 1) || (port > 65535) ||
+                (strchr(s->host, ' ') != NULL)) {
+                printf("server.json: entry %d skipped.\n", i);
+                delete s; // the few copied strings of a bad entry are not worth tracking
+                continue;
+            }
+            servers[count++] = s;
+        }
+    }
+    if (obj) {
+        delete obj;
+    }
+    free(text);
+#endif
+    return count;
+}
+
+int AssemblyInGui :: get_servers(void)
+{
+    if (server_count == 0) {
+        server_count = load_custom_servers();
+        if (server_count == 0) {
+            servers[server_count++] = &assembly64_server;
+            servers[server_count++] = &commercial_server;
+        }
+        for (int i = 0; i < server_count; i++) {
+            server_names[i] = servers[i]->name;
+            roots[i] = NULL;
+            printf("Search service %d: %s (%s:%d)\n", i, servers[i]->name, servers[i]->host, servers[i]->port);
+        }
+    }
+    return server_count;
+}
+
+BrowsableAssemblyRoot *AssemblyInGui :: getRoot(int selection)
+{
+    if ((selection < 0) || (selection >= get_servers())) {
+        selection = 0;
+    }
+    assembly.select_server(servers[selection]);
+    if (!roots[selection]) {
+        roots[selection] = new BrowsableAssemblyRoot(servers[selection]);
+    }
+    if (!roots[selection]->isInitialized()) {
+        roots[selection]->fetchPresets();
+    }
+    return roots[selection];
 }
 
 AssemblyInGui assembly_gui;

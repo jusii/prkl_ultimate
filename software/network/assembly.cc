@@ -4,24 +4,64 @@
 #include "pattern.h"
 #include "u64.h"
 
+#include "lwip/ip_addr.h"
+
+// The service used when nothing else is selected: the one this flavour of
+// the firmware has always talked to.
 #if COMMERCIAL
 #define HOSTNAME      "commoserve.files.commodore.net"
+#define CLIENTID      "Commodore"
+#define SERVERNAME    "CommoServe"
 #else
 #define HOSTNAME      "hackerswithstyle.se"
+#define CLIENTID      "Spiffy"
+#define SERVERNAME    "Assembly 64"
 #endif
-#define HOSTPORT      80
-#define URL_SEARCH    "/leet/search/aql?query="
-#define URL_PATTERNS  "/leet/search/aql/presets"
-#define URL_ENTRIES   "/leet/search/entries"
-#define URL_DOWNLOAD  "/leet/search/bin"
 
-#if COMMERCIAL
-#define CLIENTID "Commodore"
-#else
-#define CLIENTID "Spiffy"
-#endif
+static SearchServer default_server = {
+    SERVERNAME, HOSTNAME, ASSEMBLY_DEFAULT_PORT, CLIENTID,
+    ASSEMBLY_URL_SEARCH, ASSEMBLY_URL_PATTERNS, ASSEMBLY_URL_ENTRIES, ASSEMBLY_URL_DOWNLOAD,
+    NULL
+};
 
 Assembly assembly;
+
+Assembly :: Assembly()
+{
+    server = &default_server;
+    socket_fd = -1;
+}
+
+SearchServer *Assembly :: get_default_server(void)
+{
+    return &default_server;
+}
+
+void Assembly :: select_server(SearchServer *s)
+{
+    server = s ? s : &default_server;
+}
+
+// Everything of a request after the request target
+void Assembly :: finish_request(mstring &request)
+{
+    request += " HTTP/1.1\r\n"
+        "Accept-encoding: identity\r\n"
+        "Host: ";
+    request += server->host;
+    if (server->port != 80) {
+        char port[8];
+        sprintf(port, ":%d", server->port);
+        request += port;
+    }
+    request += "\r\n"
+        "User-Agent: Assembly Query\r\n"
+        "Client-Id: ";
+    request += server->client_id;
+    request += "\r\n"
+        "Connection: close\r\n"
+        "\r\n";
+}
 
 #include "attachment_writer.h"
 void write_to_temp_a64(HTTPReqMessage *req, HTTPRespMessage *resp)
@@ -49,14 +89,27 @@ int Assembly :: connect_to_server(void)
 #endif
 
     // setup the connection
-    int result = gethostbyname_r(HOSTNAME, &my_host, buffer, 1024, &ret_host, &error);
-    if (result) {
-        printf("Result Get HostName: %d\n", result);
-    }
+    memset((char *) &serv_addr, 0, sizeof(serv_addr));
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_port = htons(server->port);
 
-    if (!ret_host) {
-        printf("Could not resolve host '%s'.\n", HOSTNAME);
-        return -1;
+    // A home server is often given by address. gethostbyname_r in this lwIP
+    // build does not accept a dotted address, so try that form first.
+    ip_addr_t literal_ip;
+    if (ipaddr_aton(server->host, &literal_ip)) {
+        serv_addr.sin_addr.s_addr = literal_ip.addr;
+    } else {
+        ret_host = NULL;
+        int result = gethostbyname_r(server->host, &my_host, buffer, 1024, &ret_host, &error);
+        if (result) {
+            printf("Result Get HostName: %d\n", result);
+        }
+
+        if (!ret_host) {
+            printf("Could not resolve host '%s'.\n", server->host);
+            return -1;
+        }
+        memcpy(&serv_addr.sin_addr.s_addr, ret_host->h_addr, ret_host->h_length);
     }
 
     int sock_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -64,11 +117,6 @@ int Assembly :: connect_to_server(void)
         printf("NO socket\n");
         return sock_fd;
     }
-
-    memset((char *) &serv_addr, 0, sizeof(serv_addr));
-    serv_addr.sin_family = AF_INET;
-    memcpy(&serv_addr.sin_addr.s_addr, ret_host->h_addr, ret_host->h_length);
-    serv_addr.sin_port = htons(HOSTPORT);
 
     if (connect(sock_fd, (struct sockaddr *)&serv_addr,sizeof(serv_addr)) < 0) {
         printf("Connection failed.\n");
@@ -90,25 +138,21 @@ void Assembly :: close_connection(void)
 
 JSON *Assembly :: get_presets(void)
 {
-    static const char request[] = 
-        "GET " URL_PATTERNS " HTTP/1.1\r\n"
-        "Accept-encoding: identity\r\n"
-        "Host: " HOSTNAME "\r\n"
-        "User-Agent: Assembly Query\r\n"
-        "Client-Id: " CLIENTID "\r\n"
-        "Connection: close\r\n"
-        "\r\n";
-
-    if (presets) {
-        return presets;
+    if (server->presets) {
+        return server->presets;
     }
+
+    mstring request("GET ");
+    request += server->url_patterns;
+    finish_request(request);
+
     if (connect_to_server() >= 0) {
-        send(this->socket_fd, request, strlen(request), MSG_DONTWAIT);
+        send(this->socket_fd, request.c_str(), request.length(), MSG_DONTWAIT);
         get_response(this->socket_fd, collect_in_buffer, response);
         close_connection();
 
-        presets = take_response_json();
-        return presets;
+        server->presets = take_response_json();
+        return server->presets;
     }
     return NULL;
 }
@@ -133,15 +177,10 @@ JSON *Assembly :: send_query(const char *query)
     mstring encoded;
     url_encode(query, encoded);
 
-    mstring request("GET " URL_SEARCH);
+    mstring request("GET ");
+    request += server->url_search;
     request += encoded.c_str();
-    request += " HTTP/1.1\r\n"
-        "Accept-encoding: identity\r\n"
-        "Host: " HOSTNAME "\r\n"
-        "User-Agent: Assembly Query\r\n"
-        "Client-Id: " CLIENTID "\r\n"
-        "Connection: close\r\n"
-        "\r\n";
+    finish_request(request);
 
     if (connect_to_server() >= 0) {
         send(this->socket_fd, request.c_str(), request.length(), MSG_DONTWAIT);
@@ -182,16 +221,14 @@ JSON *Assembly :: request_entries(const char *id, int cat)
     mstring enc_id;
     url_encode(id, enc_id);
 
-    char buffer[64];
-    sprintf(buffer, "GET " URL_ENTRIES "/%s/%d", enc_id.c_str(), cat);
-    mstring request(buffer);
-    request += " HTTP/1.1\r\n"
-        "Accept-encoding: identity\r\n"
-        "Host: " HOSTNAME "\r\n"
-        "User-Agent: Assembly Query\r\n"
-        "Client-Id: " CLIENTID "\r\n"
-        "Connection: close\r\n"
-        "\r\n";
+    char buffer[16];
+    sprintf(buffer, "/%d", cat);
+    mstring request("GET ");
+    request += server->url_entries;
+    request += "/";
+    request += enc_id.c_str();
+    request += buffer;
+    finish_request(request);
 
     if (connect_to_server() >= 0) {
         send(this->socket_fd, request.c_str(), request.length(), MSG_DONTWAIT);
@@ -226,19 +263,14 @@ void Assembly :: request_binary(const char *id, int cat, int idx)
 
 void Assembly :: request_binary(const char *path, const char *filename)
 {
-    mstring request("GET " URL_DOWNLOAD);
+    mstring request("GET ");
+    request += server->url_download;
     request += path;
     if(filename) {
         request += "/";
         url_encode(filename, request);
     }
-    request += " HTTP/1.1\r\n"
-        "Accept-encoding: identity\r\n"
-        "Host: " HOSTNAME "\r\n"
-        "User-Agent: Assembly Query\r\n"
-        "Client-Id: " CLIENTID "\r\n"
-        "Connection: close\r\n"
-        "\r\n";
+    finish_request(request);
 
     if (connect_to_server() >= 0) { // resets userContext to NULL
         send(this->socket_fd, request.c_str(), request.length(), MSG_DONTWAIT);
