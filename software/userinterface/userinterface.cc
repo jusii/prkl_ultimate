@@ -1098,7 +1098,13 @@ void UserInterface :: customize()
     JSON* j = JSON_GET(obj, "logo");
     JSON* t = JSON_GET(j, "title");
     JSON_List* l = (t && (t->type() == eList)) ? (JSON_List*) t : NULL;
-    for (int i=0;(l && (i < l->get_num_elements()));i++) {
+    // The file is user supplied: never take more entries than the tables hold
+    const int max_titles  = sizeof(logo_title) / sizeof(logo_title[0]);
+    const int max_colors  = sizeof(logo_color) / sizeof(logo_color[0]);
+    const int max_schemes = (sizeof(schemes) / sizeof(schemes[0]) < sizeof(colors) / sizeof(colors[0])) ?
+                            (sizeof(schemes) / sizeof(schemes[0])) : (sizeof(colors) / sizeof(colors[0]));
+
+    for (int i=0;(l && (i < l->get_num_elements()) && (i < max_titles));i++) {
         JSON* e = (*l)[i];
         if (e && (e->type() == eString)) {
             logo_title[i] = strdup(((JSON_String*) e)->get_string());
@@ -1108,7 +1114,7 @@ void UserInterface :: customize()
 
     t = JSON_GET(j, "color");
     l = (t && (t->type() == eList)) ? (JSON_List*) t : NULL;
-    for (int i=0;(l && (i < l->get_num_elements()));i++) {
+    for (int i=0;(l && (i < l->get_num_elements()) && (i < max_colors));i++) {
         JSON* e = (*l)[i];
         if (e && (e->type() == eInteger))
             logo_color[i] = ((JSON_Integer*) e)->get_value();
@@ -1117,7 +1123,7 @@ void UserInterface :: customize()
     JSON* colorJson = JSON_GET(obj, "color-schemes");
     l = (colorJson && (colorJson->type() == eList)) ? (JSON_List*) colorJson : NULL;
     if (l) {
-        for (int i=0;i<l->get_num_elements();i++) {
+        for (int i=0;(i<l->get_num_elements()) && (i < max_schemes);i++) {
             JSON* e = (*l)[i];
             if (e && (e->type()==eObject)) {
                 JSON_GET_STRING( e, "name",         colors[i]);
