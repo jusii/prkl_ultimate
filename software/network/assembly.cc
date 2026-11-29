@@ -18,7 +18,7 @@
 #if COMMODORE
 #define CLIENTID "Commodore"
 #else
-#define CLIENTID "Ultimate"
+#define CLIENTID "Spiffy"
 #endif
 
 Assembly assembly;
