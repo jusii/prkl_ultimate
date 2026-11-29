@@ -4,12 +4,22 @@
 #include "pattern.h"
 #include "u64.h"
 
+#if COMMODORE
+#define HOSTNAME      "commoserve.files.commodore.net"
+#else
 #define HOSTNAME      "hackerswithstyle.se"
+#endif
 #define HOSTPORT      80
 #define URL_SEARCH    "/leet/search/aql?query="
 #define URL_PATTERNS  "/leet/search/aql/presets"
 #define URL_ENTRIES   "/leet/search/entries"
 #define URL_DOWNLOAD  "/leet/search/bin"
+
+#if COMMODORE
+#define CLIENTID "Commodore"
+#else
+#define CLIENTID "Ultimate"
+#endif
 
 Assembly assembly;
 
@@ -85,7 +95,7 @@ JSON *Assembly :: get_presets(void)
         "Accept-encoding: identity\r\n"
         "Host: " HOSTNAME "\r\n"
         "User-Agent: Assembly Query\r\n"
-        "Client-Id: Ultimate\r\n"
+        "Client-Id: " CLIENTID "\r\n"
         "Connection: close\r\n"
         "\r\n";
 
@@ -129,7 +139,7 @@ JSON *Assembly :: send_query(const char *query)
         "Accept-encoding: identity\r\n"
         "Host: " HOSTNAME "\r\n"
         "User-Agent: Assembly Query\r\n"
-        "Client-Id: Ultimate\r\n"
+        "Client-Id: " CLIENTID "\r\n"
         "Connection: close\r\n"
         "\r\n";
 
@@ -179,7 +189,7 @@ JSON *Assembly :: request_entries(const char *id, int cat)
         "Accept-encoding: identity\r\n"
         "Host: " HOSTNAME "\r\n"
         "User-Agent: Assembly Query\r\n"
-        "Client-Id: Ultimate\r\n"
+        "Client-Id: " CLIENTID "\r\n"
         "Connection: close\r\n"
         "\r\n";
 
@@ -226,7 +236,7 @@ void Assembly :: request_binary(const char *path, const char *filename)
         "Accept-encoding: identity\r\n"
         "Host: " HOSTNAME "\r\n"
         "User-Agent: Assembly Query\r\n"
-        "Client-Id: Ultimate\r\n"
+        "Client-Id: " CLIENTID "\r\n"
         "Connection: close\r\n"
         "\r\n";
 

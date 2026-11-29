@@ -34,6 +34,9 @@
 #include "keyboard_usb.h"
 #include "i2c_drv.h"
 #include "product.h"
+#if COMMODORE
+#include "commodore_menu.h"
+#endif
 
 #if U64
     #include "u64_config.h"
@@ -135,6 +138,11 @@ extern "C" void ultimate_main(void *a)
 #if U64
     overlayUserInterface = new UserInterface(title, true);
 
+  #if COMMODORE
+    CommodoreMenu *commodoreMenuOverlay = new CommodoreMenu(overlayUserInterface);
+    overlayUserInterface->activate_uiobject(commodoreMenuOverlay); // root of all evil!
+    overlayUserInterface->init(overlay);
+  #else
     Browsable *root = new BrowsableRoot();
     root_tree_browser_overlay = new TreeBrowser(overlayUserInterface, root);
     overlayUserInterface->activate_uiobject(root_tree_browser_overlay); // root of all evil!
@@ -143,13 +151,19 @@ extern "C" void ultimate_main(void *a)
         new HomeDirectory(overlayUserInterface, root_tree_browser_overlay);
         // will clean itself up
     }
+  #endif
+
 #endif
 
     UserInterface *c64UserInterface = NULL;
     if(c64) {
         c64UserInterface = new UserInterface(title, true);
         // Instantiate and attach the root tree browser
-
+#if COMMODORE
+        CommodoreMenu *commodoreMenu = new CommodoreMenu(c64UserInterface);
+        c64UserInterface->activate_uiobject(commodoreMenu); // root of all evil!
+        c64UserInterface->init(c64);
+#else
         Browsable *root = new BrowsableRoot();
         root_tree_browser = new TreeBrowser(c64UserInterface, root);
         c64UserInterface->activate_uiobject(root_tree_browser); // root of all evil!
@@ -158,6 +172,7 @@ extern "C" void ultimate_main(void *a)
             new HomeDirectory(c64UserInterface, root_tree_browser);
             // will clean itself up
         }
+#endif
     }
 
     printf("All linked modules have been initialized and are now running.\n");

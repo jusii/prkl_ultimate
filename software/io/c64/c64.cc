@@ -80,7 +80,11 @@ struct t_cfg_definition c64_config[] = {
     { CFG_BUS_SHARING_IRQ, CFG_TYPE_ENUM, "Bus Sharing - Interrupts",     "%s", bus_sharing,  0,  2, 2 },
 #endif
     { CFG_C64_FASTRESET, CFG_TYPE_ENUM,   "Fast Reset",                   "%s", en_dis,     0,  1, 0 },
-#if U64
+#if U64 && COMMODORE
+    { CFG_C64_KERNFILE, CFG_TYPE_STRFUNC, "Kernal ROM",                   "%s", (const char **)C64 :: list_kernals, 0, 30, (int)"" },
+    { CFG_C64_BASIFILE, CFG_TYPE_STRFUNC, "Basic ROM",                    "%s", (const char **)C64 :: list_basics, 0, 30, (int)"" },
+    { CFG_C64_CHARFILE, CFG_TYPE_STRFUNC, "Char ROM",                     "%s", (const char **)C64 :: list_chars, 0, 30, (int)"" },
+#elif U64
     { CFG_C64_KERNFILE, CFG_TYPE_STRFUNC, "Kernal ROM",                   "%s", (const char **)C64 :: list_kernals, 0, 30, (int)"kernal.bin" },
     { CFG_C64_BASIFILE, CFG_TYPE_STRFUNC, "Basic ROM",                    "%s", (const char **)C64 :: list_basics, 0, 30, (int)"basic.bin" },
     { CFG_C64_CHARFILE, CFG_TYPE_STRFUNC, "Char ROM",                     "%s", (const char **)C64 :: list_chars, 0, 30, (int)"chars.bin" },
@@ -1094,6 +1098,44 @@ void C64::init_system_roms(void)
     C64_KERNAL_ENABLE = 0;
     
 #if U64
+#if COMMODORE
+    extern uint8_t _kernal_901227_03_bin_start[];
+    extern uint8_t _basic_bin_start[];
+    extern uint8_t _characters_901225_01_bin_start[];
+
+    // U64_KERNAL_BASE is write only, so the Fast Reset patch below cannot compare
+    // against it. Stage the image in RAM and write it to the aperture once.
+    // A KERNAL shorter than 8192 bytes has no reset vector at $FFFC, so it is
+    // rejected in favour of the default.
+    FRESULT fres;
+    {
+    unsigned char *kernal = new unsigned char[8192];
+    uint32_t kernal_bytes = 0;
+    fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_KERNFILE), (uint8_t *)kernal, 8192, &kernal_bytes);
+    if (fres != FR_OK || kernal_bytes != 8192) {
+        printf("Failed to load KERNAL ROM; loading default.\n");
+        memcpy((void *)kernal, (void *)_kernal_901227_03_bin_start, 8192);
+    }
+    if (cfg->get_value(CFG_C64_FASTRESET)) {
+        if (!memcmp((void *) (kernal+0x1d6c), (void *) fastresetOrg, sizeof(fastresetOrg))) {
+            memcpy((void *) (kernal+0x1d6c), (void *) fastresetPatch, 22);
+        }
+    }
+    memcpy((void *)U64_KERNAL_BASE, kernal, 8192);
+    delete[] kernal;
+    }
+
+    fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_BASIFILE), (uint8_t *)U64_BASIC_BASE, 8192, NULL);
+    if (fres != FR_OK) {
+        printf("Failed to load BASIC ROM; loading default.\n");
+        memcpy((void *)U64_BASIC_BASE, (void *)_basic_bin_start, 8192);
+    }
+    fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_CHARFILE), (uint8_t *)U64_CHARROM_BASE, 4096, NULL);
+    if (fres != FR_OK) {
+        printf("Failed to load CHAR ROM; loading default.\n");
+        memcpy((void *)U64_CHARROM_BASE, (void *)_characters_901225_01_bin_start, 4096);
+    }
+#else
     extern uint8_t _default_kernal_65_start[];
     extern uint8_t _default_chars_bin_start[];
 
@@ -1121,6 +1163,7 @@ void C64::init_system_roms(void)
         printf("Failed to load CHAR ROM; loading default.\n");
         memcpy((void *)U64_CHARROM_BASE, (void *)_default_chars_bin_start, 4096);
     }
+#endif
 
 #else
     uint8_t *temp = new uint8_t[8192];

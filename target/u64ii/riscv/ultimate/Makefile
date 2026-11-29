@@ -8,6 +8,22 @@ MABI  ?= ilp32
 # The core has no divider: link libraries built without the M extension
 LIBMARCH ?= rv32i
 
+# COMMODORE=1 builds the C64 Ultimate firmware, COMMODORE=0 the stock one
+COMMODORE ?= 1
+ifeq ($(COMMODORE),1)
+FLAVOUR_OPTIONS  = -DCOMMODORE=1
+FLAVOUR_LAUNCHER = commodore_menu.cc
+FLAVOUR_LEDS     = led_strip_c64u.cc bling_board.cc
+FLAVOUR_6502     =
+FLAVOUR_BIN      = raminit.bin characters.901225-01.bin kernal.901227-03.bin
+else
+FLAVOUR_OPTIONS  =
+FLAVOUR_LAUNCHER =
+FLAVOUR_LEDS     = led_strip.cc
+FLAVOUR_6502     = default_kernal.tas
+FLAVOUR_BIN      = default_chars.bin raminit.bin
+endif
+
 include ../../../common/environment.mk
 # /home/gideon/proj/ultimate/target/u64ii/riscv/ultimate/result/ultimate.elf
 PRJ      =  ultimate
@@ -114,6 +130,7 @@ SRCS_CC	 =  u64ii_init.cc \
 			hex_editor.cc \
 			tree_browser.cc \
 			tree_browser_state.cc \
+			$(FLAVOUR_LAUNCHER) \
 			config_menu.cc \
 			context_menu.cc \
 			task_menu.cc \
@@ -160,7 +177,7 @@ SRCS_CC	 =  u64ii_init.cc \
 			rmii_interface.cc \
 			home_directory.cc \
 			reu_preloader.cc \
-			led_strip.cc \
+			$(FLAVOUR_LEDS) \
 			data_streamer.cc \
 			configio.cc \
 			u64_config.cc \
@@ -234,9 +251,9 @@ SRCS_ASM =
 
 SRCS_ASMS = crt0.S port_asm.S
 
-SRCS_6502 = bootcrt.tas cmd_test_rom.tas ulticopy.tas eapi.tas default_kernal.tas
+SRCS_6502 = bootcrt.tas cmd_test_rom.tas ulticopy.tas eapi.tas $(FLAVOUR_6502)
 
-SRCS_BIN =  basic.bin chars.bin module.bin sidcrt.bin muscrt.bin musplayer.bin default_chars.bin raminit.bin
+SRCS_BIN =  basic.bin chars.bin module.bin sidcrt.bin muscrt.bin musplayer.bin $(FLAVOUR_BIN)
 
 SRCS_IEC = iec_code.iec
 
@@ -244,7 +261,7 @@ SRCS_NANO = nano_minimal.nan
 
 PATH_INC =  $(addprefix -I, $(VPATH))
 OPTIONS  = -march=$(MARCH) -mabi=$(MABI) $(EFFORT) -ffunction-sections -fdata-sections -nostartfiles -mno-div
-OPTIONS += -gdwarf-2 -Os -DRISCV -DU64=2 -DUSB2513 -DOS -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000 -DCLOCK_FREQ=100000000 -Wno-write-strings -DFP_SUPPORT=1
+OPTIONS += -gdwarf-2 -Os -DRISCV -DU64=2 -DUSB2513 -DOS -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000 -DCLOCK_FREQ=100000000 -Wno-write-strings -DFP_SUPPORT=1 $(FLAVOUR_OPTIONS)
 COPTIONS = $(OPTIONS) -std=gnu99
 CPPOPT   = $(OPTIONS) -std=gnu++11 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fpermissive
 LINK 	 = linker.x
@@ -261,10 +278,10 @@ mps_png.o: mps_png.cc
 	@$(CPP) -MM $(PATH_INC) $< >$(OUTPUT)/$(@F:.o=.d)
 
 $(PATH_SW)/6502/sidcrt/target/sidcrt.bin::
-	make -C $(PATH_SW)/6502/sidcrt
+	make -C $(PATH_SW)/6502/sidcrt COMMODORE=$(COMMODORE)
 
 $(PATH_SW)/6502/sidcrt/target/muscrt.bin::
-	make -C $(PATH_SW)/6502/sidcrt
+	make -C $(PATH_SW)/6502/sidcrt COMMODORE=$(COMMODORE)
 
 $(PATH_SW)/6502/sidcrt/target/musplayer.bin::
-	make -C $(PATH_SW)/6502/sidcrt
+	make -C $(PATH_SW)/6502/sidcrt COMMODORE=$(COMMODORE)

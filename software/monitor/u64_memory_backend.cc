@@ -6,8 +6,15 @@
 #include <string.h>
 
 extern uint8_t _basic_bin_start[8192];
+#if COMMODORE
+extern uint8_t _kernal_901227_03_bin_start[8192];
+extern uint8_t _characters_901225_01_bin_start[4096];
+#define _default_kernal_65_start _kernal_901227_03_bin_start
+#define _default_chars_bin_start _characters_901225_01_bin_start
+#else
 extern uint8_t _default_kernal_65_start[8192];
 extern uint8_t _default_chars_bin_start[4096];
+#endif
 
 namespace {
 

@@ -173,7 +173,11 @@ void SystemInfo :: generate(UserInterface *ui)
     buffer.format("   Build machine:   " APP_BUILD_MACHINE "\n");
     buffer.format("Ultimate FPGA core: 1%02X\n", getFpgaVersion());
     if(getFpgaCapabilities() & CAPAB_ULTIMATE64) {
+#if COMMODORE
+        buffer.format("C64U FPGA version:  V1.%02X\n", C64_CORE_VERSION);
+#else
         buffer.format("C64 FPGA version:   V1.%02X\n", C64_CORE_VERSION);
+#endif
     }
     Flash *flash = get_flash();
     if (flash) {

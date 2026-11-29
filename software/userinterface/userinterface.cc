@@ -72,15 +72,26 @@ static const char *helptext =
         "  Left:     Activate\n"
         "  Right:    Leave menu / Back\n"
         "\n"
+#if COMMODORE
+        "F1:         Action Menu\n"
+        "F3:         Page up\n"
+        "F5:         Page down\n"
+        "F7:         Help\n"
+#else
         "F1:         Page up\n"
         "F3:         Help\n"
         "F5:         Action Menu\n"
         "F7:         Page down\n"
+#endif
         "\n"
         "F2:         Enter Advanced Settings\n"
     #ifndef RECOVERYAPP
         "F4:         Show System Information\n"
+#if COMMODORE
+        "F6:         CommoServe File Search\n"
+#else
         "F6:         Search Assembly64\n"
+#endif
     #endif
         "\n"
         "SPACE:      Select file / directory\n"
@@ -126,8 +137,10 @@ struct t_cfg_definition user_if_config[] = {
     { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", colors,  0,  2, 1 },
 //    { CFG_USERIF_WORDWRAP,   CFG_TYPE_ENUM,   "Wordwrap text viewer", "%s", en_dis,  0,  1, 1 },
 
+#ifndef COMMODORE
     { CFG_USERIF_START_HOME, CFG_TYPE_ENUM,   "Enter Home on Startup", "%s", en_dis, 0,  1, 0 },
     { CFG_USERIF_HOME_DIR,   CFG_TYPE_STRING, "Home Directory",        "%s", NULL, 0, 31, (int)"" },
+#endif
 
     { CFG_USERIF_CFG_SAVE,   CFG_TYPE_ENUM,   "Auto Save Config",      "%s", cfg_save, 0, 2, 1 },
     { CFG_USERIF_ULTICOPY_NAME, CFG_TYPE_ENUM, "Ulticopy Uses disk name", "%s", en_dis, 0, 1, 1 },
@@ -637,6 +650,21 @@ void UserInterface :: set_screen_title()
     int width = screen->get_size_x();
     int height = screen->get_size_y();
 
+#if COMMODORE
+    if (logo) {
+        screen->clear();
+        screen->output("\e6\x12\x12\x12\x12\x12\x12\x12\x12\x12\x12\x1c");
+        screen->output("\x14\x15\x17");
+        screen->output("\e1 COMMODORE 64 ");
+        screen->output("\e6\x1e\x12\x12\x12\x12\x12\x12\x12\x12\x12\x12\x12");
+        screen->move_cursor(0, 1);
+        screen->output("\e2\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x1d");
+        screen->output("\e6\x18\x16\e2\x19");
+        screen->output(" \eR\e1\x1a ULTIMATE \x1a\er ");
+        screen->output("\e2\x1f\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b\x0b");
+        return;
+    }
+#endif
     int len = title.length();
     int hpos = (width - len) / 2;
 
@@ -860,6 +888,17 @@ int UserInterface :: keymapper(int c, keymap_options_t map)
             }
         }
     }
+#if COMMODORE
+    switch(c) {
+    case KEY_F1: c = KEY_TASKS; break;
+    case KEY_F3: c = KEY_PAGEUP; break;
+    case KEY_F5: c = KEY_PAGEDOWN; break;
+    case KEY_F7: c = KEY_HELP; break;
+    case KEY_F2: c = KEY_CONFIG; break;
+    case KEY_F4: c = KEY_SYSINFO; break;
+    case KEY_F6: c = KEY_SEARCH; break;
+    }
+#else
     switch(c) {
     case KEY_F1: c = KEY_PAGEUP; break;
     case KEY_F3: c = KEY_HELP; break;
@@ -869,6 +908,7 @@ int UserInterface :: keymapper(int c, keymap_options_t map)
     case KEY_F4: c = KEY_SYSINFO; break;
     case KEY_F6: c = KEY_SEARCH; break;
     }
+#endif
     return c;
 }
 

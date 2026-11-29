@@ -315,7 +315,11 @@ sidFx           .binclude 'sidfx.asm'
 songlengths     .binclude 'songlengths.asm'
 
                 .enc 'screen'
+.if COMMODORE
+screenData1     .text '  *** THE C-64 ULTIMATE SID PLAYER ***  '
+.else
 screenData1     .text '  *** THE ULTIMATE C-64 SID PLAYER ***  '
+.fi
                 .byte $ff, $40, 40  ; line
                 .byte $ff, $20, 40  ; empty line
 

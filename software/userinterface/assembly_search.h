@@ -94,7 +94,11 @@ public:
     {
         // name, group, handle, event, date*, category*, subcat*, rating*, type*, repo*, latest, sort, order
         if (children.get_elements() == 0) {
+#if COMMODORE
+            children.append(new BrowsableStatic("\em  CommoServe File Search"));
+#else
             children.append(new BrowsableStatic("\em  Assembly 64 Query Form"));
+#endif
             children.append(new BrowsableStatic(""));
             children.append(new BrowsableQueryField("name", NULL));
             children.append(new BrowsableQueryField("group", NULL));
@@ -112,8 +116,15 @@ public:
                 }
             }
             children.append(new BrowsableStatic(""));
+#if COMMODORE
+            children.append(new BrowsableQueryField("$", NULL));
+            children.append(new BrowsableStatic(""));
+            children.append(new BrowsableStatic("You agree you have a necessary license"));
+            children.append(new BrowsableStatic("or rights to download any software."));
+#else
             children.append(new BrowsableStatic(""));
             children.append(new BrowsableQueryField("$", NULL));
+#endif
         }
         return &children;
     }
@@ -297,7 +308,9 @@ public:
     }
 
     void create_task_items(void) {
+#ifndef COMMODORE
         taskItemCategory->append(new Action("New Search", S_OpenSearch, 0, 0));
+#endif
     }
 };
 

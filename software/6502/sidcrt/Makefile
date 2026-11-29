@@ -2,6 +2,8 @@ TOOLS = ../../../tools
 TARGETDIR = target
 PLAYERDIR = player
 ADVPLAYERDIR = player/advanced
+# 1 gives the C64 Ultimate banner text
+COMMODORE ?= 0
 
 OBJECTS = $(TARGETDIR)/sidcrt.bin $(TARGETDIR)/muscrt.bin $(TARGETDIR)/player.bin $(TARGETDIR)/advancedplayer.bin $(TARGETDIR)/musplayer.bin
 
@@ -14,10 +16,10 @@ $(TARGETDIR)/advancedplayer.bin: $(ADVPLAYERDIR)/advancedplayer.asm $(ADVPLAYERD
 	$(TOOLS)/64tass/64tass --nostart -D INCLUDE_RUNSTOP=0 -o $@ $(ADVPLAYERDIR)/advancedplayer.asm
 
 $(TARGETDIR)/sidcrt.bin: sidcrt.asm basecrt.asm sidcommon.asm relocator.asm memalloc.asm detectionwrapper.asm songlengths.asm sidfx.asm $(TARGETDIR)/player.bin $(TARGETDIR)/advancedplayer.bin
-	$(TOOLS)/64tass/64tass -o $@ -b sidcrt.asm
+	$(TOOLS)/64tass/64tass -D COMMODORE=$(COMMODORE) -o $@ -b sidcrt.asm
 
 $(TARGETDIR)/muscrt.bin: muscrt.asm basecrt.asm sidcommon.asm relocator.asm memalloc.asm detectionwrapper.asm songlengths.asm sidfx.asm $(TARGETDIR)/player.bin $(TARGETDIR)/advancedplayer.bin
-	$(TOOLS)/64tass/64tass -o $@ -b muscrt.asm
+	$(TOOLS)/64tass/64tass -D COMMODORE=$(COMMODORE) -o $@ -b muscrt.asm
 
 $(TARGETDIR)/musplayer.bin: musplayer.asm
 	$(TOOLS)/64tass/64tass --nostart -o $@ musplayer.asm
