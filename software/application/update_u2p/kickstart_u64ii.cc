@@ -11,7 +11,7 @@
 #include "usb_base.h"
 #include "rpc_dispatch.h"
 
-#define REQUIRED_FPGA_VERSION     0x22 // "122"
+#define REQUIRED_FPGA_VERSION     0x26 // "126"
 
 extern uint32_t _ultimate_app_start;
 extern uint32_t _ultimate_app_end;
