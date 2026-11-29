@@ -5,6 +5,7 @@
 #include "product.h"
 #include "small_printf.h"
 #include "u64.h"
+#include "branding.h"
 
 // Longest supported product_name string is 17. Update below functions and callers if this increases!
 
@@ -15,8 +16,8 @@ static const char *product_name[] = {
     "Ultimate II+L",
     "Ultimate 64",
 #if COMMERCIAL
-    "C64 Ultimate (MK1)",
-    "C64 Ultimate",
+    BRAND_PRODUCT_NAME_MK1,
+    BRAND_PRODUCT_NAME,
 #else
     "Ultimate 64 Elite",
     "Ultimate 64-II",
@@ -30,8 +31,8 @@ static const char *product_hostname[] = {
     "Ultimate-IIpL",
     "Ultimate-64",
 #if COMMERCIAL
-    "C64-Ultimate-MK1",
-    "C64-Ultimate",
+    BRAND_HOSTNAME_MK1,
+    BRAND_HOSTNAME,
 #else    
     "Ultimate-64-Elite",
     "Ultimate-64-II",
@@ -131,6 +132,19 @@ const char *getProductString() {
     if (product >= sizeof(product_name) / sizeof(char *))
         product = 0;
     return  product_name[product];
+}
+
+// The product name an update file must carry in its header to be accepted
+const char *getProductUpdateName() {
+#if COMMERCIAL
+    switch (getProductId()) {
+    case PRODUCT_ULTIMATE_64_ELITE:
+        return UPDATE_FILE_PRODUCT_NAME_MK1;
+    case PRODUCT_ULTIMATE_64_ELITE_II:
+        return UPDATE_FILE_PRODUCT_NAME;
+    }
+#endif
+    return getProductString();
 }
 
 const char *getProductFamily() {

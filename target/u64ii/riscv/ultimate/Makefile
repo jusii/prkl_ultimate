@@ -10,6 +10,13 @@ LIBMARCH ?= rv32i
 
 # COMMERCIAL=1 builds the C64 Ultimate firmware, COMMERCIAL=0 the stock one
 COMMERCIAL ?= 1
+# BRANDING=1 uses the Commodore names and logo in the user interface
+BRANDING ?= 0
+ifeq ($(BRANDING),1)
+BRANDING_OPTIONS = -DBRANDING=1
+else
+BRANDING_OPTIONS =
+endif
 ifeq ($(COMMERCIAL),1)
 FLAVOUR_OPTIONS  = -DCOMMERCIAL=1
 FLAVOUR_LAUNCHER = main_menu.cc
@@ -260,7 +267,7 @@ SRCS_NANO = nano_minimal.nan
 
 PATH_INC =  $(addprefix -I, $(VPATH))
 OPTIONS  = -march=$(MARCH) -mabi=$(MABI) $(EFFORT) -ffunction-sections -fdata-sections -nostartfiles -mno-div
-OPTIONS += -gdwarf-2 -Os -DRISCV -DU64=2 -DUSB2513 -DOS -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000 -DCLOCK_FREQ=100000000 -Wno-write-strings -DFP_SUPPORT=1 $(FLAVOUR_OPTIONS)
+OPTIONS += -gdwarf-2 -Os -DRISCV -DU64=2 -DUSB2513 -DOS -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000 -DCLOCK_FREQ=100000000 -Wno-write-strings -DFP_SUPPORT=1 $(FLAVOUR_OPTIONS) $(BRANDING_OPTIONS)
 # Flash-protection removal code should not be included in the Ultimate application binary.
 # So even if the application crashes, no code exists anywhere in memory that could
 # accidentally disable the flash protection.

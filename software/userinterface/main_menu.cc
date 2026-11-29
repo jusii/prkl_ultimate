@@ -6,6 +6,7 @@ extern "C" {
 #include <string.h>
 #include "mystring.h" // my string class
 #include "main_menu.h"
+#include "branding.h"
 #include "browsable_root.h"
 #include "config_menu.h"
 #include "tree_browser.h"
@@ -79,7 +80,7 @@ MainMenu :: MainMenu(UserInterface *ui) : ContextMenu(ui, NULL, 0, 0, MENU_HIDE,
     // dummy->disable();
     // appendAction(dummy);
     appendAction(new Action("DISK FILE BROWSER", S_file_browser, 0));
-    appendAction(new Action("COMMOSERVE FILE SEARCH", S_assembly64, 0));
+    appendAction(new Action(BRAND_SEARCH_MENU_ITEM, S_assembly64, 0));
     appendAction(new Action("MEMORY & ROMS", S_cfg_group, e_memory));
     appendAction(new Action("TURBO BOOST", S_cfg_group, e_turbo));
     appendAction(new Action("VIDEO SETUP", S_cfg_group, e_video));

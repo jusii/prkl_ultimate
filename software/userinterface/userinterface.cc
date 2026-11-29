@@ -15,6 +15,7 @@
 #include "keyboard_usb.h"
 #include "filemanager.h"
 #include "json.h"
+#include "branding.h"
 #ifndef UPDATER
 #ifndef RECOVERYAPP
 #include "c1541.h"
@@ -90,7 +91,7 @@ static const char *helptext =
     #ifndef RECOVERYAPP
         "F4:         Show System Information\n"
 #if COMMERCIAL
-        "F6:         CommoServe File Search\n"
+        "F6:         " BRAND_SEARCH_TITLE "\n"
 #else
         "F6:         Search Assembly64\n"
 #endif
@@ -131,7 +132,7 @@ static const char *helptext =
 
 /* Configuration */
 #if COMMERCIAL
-static       char *colors[] = { "Retro 64 Blue", "Ultimate Black", "Retro 1", "Retro 2", "Retro 3", "Retro 128 Gray" };
+static       char *colors[] = { BRAND_SCHEME_NAMES };
 #else
 static       char *colors[] = { "Standard Blue", "Ultimate Black", "C128 Style"  };
 #endif
@@ -194,8 +195,8 @@ UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
     heap_info = false;
     prkl_banner_hotkeys = true;
 
-    logo_title[0] = "\e2    SIXTY FOUR ";
-    logo_title[1] = "  \eR\e1\x1a  ULTIMATE  \x1a\er ";
+    logo_title[0] = BRAND_LOGO_TITLE_0;
+    logo_title[1] = BRAND_LOGO_TITLE_1;
     logo_color[0] = 6;
     logo_color[1] = 2;
     customize();

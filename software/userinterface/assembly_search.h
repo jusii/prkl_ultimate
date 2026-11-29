@@ -6,6 +6,7 @@
 #include "browsable_field.h"
 #include "context_menu.h"
 #include "subsys.h"
+#include "branding.h"
 #include "json.h"
 #include "menu.h"
 #include "action.h"
@@ -95,7 +96,7 @@ public:
         // name, group, handle, event, date*, category*, subcat*, rating*, type*, repo*, latest, sort, order
         if (children.get_elements() == 0) {
 #if COMMERCIAL
-            children.append(new BrowsableStatic("\em  CommoServe File Search"));
+            children.append(new BrowsableStatic("\em  " BRAND_SEARCH_TITLE));
 #else
             children.append(new BrowsableStatic("\em  Assembly 64 Query Form"));
 #endif

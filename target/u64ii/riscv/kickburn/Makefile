@@ -127,6 +127,11 @@ PATH_INC =  $(addprefix -I, $(VPATH))
 OPTIONS  = -march=$(MARCH) -mabi=$(MABI) -gdwarf-2 -ffunction-sections -DRISCV -Os -DOS -DUSB2513 -DRISC=1 -DSAFEMODE=1 -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000
 OPTIONS += -DCLOCK_FREQ=100000000 -DU64=2 -Wno-write-strings -fdata-sections -nostartfiles -mno-fdiv -DRECOVERYAPP=1
 OPTIONS += -DCOMMERCIAL=1
+# BRANDING=1 uses the Commodore names and logo in the user interface
+BRANDING ?= 0
+ifeq ($(BRANDING),1)
+OPTIONS += -DBRANDING=1
+endif
 OPTIONS += -DKICKSTART=1
 OPTIONS += -DKICKBURN=1
 OPTIONS += -DCONFIRM_MSG="$(CONFIRM_MSG)"

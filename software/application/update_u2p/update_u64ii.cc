@@ -6,6 +6,7 @@
 #define HTML_DIRECTORY "/flash/html"
 
 #include "update_common.h"
+#include "branding.h"
 #include "checksums.h"
 #include "i2c_drv.h"
 #include "wifi_cmd.h"
@@ -100,17 +101,13 @@ void update_esp32(void)
 void do_update(void)
 {
 #if COMMERCIAL
-    setup("\033\025** Commodore 64 Ultimate Updater **\n\033\037");
+    setup("\033\025** " BRAND_UPDATER_TITLE " **\n\033\037");
 #else
     setup("\033\025** Ultimate 64 Elite-II Updater **\n\033\037");
 #endif
 #if COMMERCIAL
     if (U64II_BLACKBOARD) {
-        console_print(screen, "\n\eJYou seem to be running this firmware  \n"
-                              "update on a board that is not from    \n"
-                              "Commodore. Please download and apply  \n"
-                              "the appropriate firmware for your     \n"
-                              "hardware.\n");
+        console_print(screen, BRAND_WRONG_BOARD_TEXT);
         esp32.EnableRunMode();
         vTaskDelay(2000);
         wifi_command_init();

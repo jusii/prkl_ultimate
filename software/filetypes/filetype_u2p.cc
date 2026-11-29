@@ -211,7 +211,7 @@ uint32_t FileTypeUpdate :: load_format_1(SubsysCommand *cmd, File *file, uint32_
         }
     }
     if (pre_header.prod_name[0]) {
-        if (strncmp(pre_header.prod_name, getProductString(), 16) != 0) {
+        if (strncmp(pre_header.prod_name, getProductUpdateName(), 16) != 0) {
             cmd->user_interface->popup("Update for Wrong Product", BUTTON_OK);
             return 0;
         }
