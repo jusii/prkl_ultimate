@@ -28,7 +28,11 @@ ClipBoard clipboard; // only one, and it's global and static
 int swap_joystick() __attribute__ ((weak));
 int swap_interface_type(UserInterface *ui) __attribute__ ((weak));
 
+#if COMMODORE
+static const char c_help_footer_label[] = " F7=Help";
+#else
 static const char c_help_footer_label[] = "F3=HELP";
+#endif
 
 /***********************/
 /* Tree Browser Object */
@@ -85,11 +89,26 @@ TreeBrowser :: ~TreeBrowser()
 	}
 }
 
+#if COMMODORE
+void TreeBrowser :: draw_help_footer(void)
+{
+    screen->move_cursor(screen->get_size_x() - (int)strlen(c_help_footer_label) - 1, screen->get_size_y() - 1);
+    screen->output("\eA");
+    screen->output(c_help_footer_label);
+    screen->output("\eO");
+}
+#endif
+
 void TreeBrowser :: init() // call on root!
 {
 	this->screen = user_interface->get_screen();
     this->keyb   = user_interface->get_keyboard();
 
+#if COMMODORE
+    draw_help_footer();
+	window = new Window(screen, 0, 2, screen->get_size_x(), screen->get_size_y()-3);
+	window->draw_border();
+#else
     screen->move_cursor(screen->get_size_x() - (int)strlen(c_help_footer_label) - 1, screen->get_size_y() - 1);
     screen->output("\eAF3=HELP\eO");
 
@@ -97,6 +116,7 @@ void TreeBrowser :: init() // call on root!
     if(has_border) {
         window->draw_border();
     }
+#endif
     state->reload();
 }
 

@@ -32,7 +32,7 @@ InitFunction bling_init_func("Bling Board", init, NULL, NULL, 62);
 extern const char *fixed_colors[];
 extern const char *color_tints[];
 
-static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Default" };
+static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Default", "Programmatic" };
 static const char *patterns[] = { "Single Color", "Left to Right", "Right to Left", "Outward", "Circular"  };
 static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiSID1-D",
                                 "UltiSID2-A", "UltiSID2-B", "UltiSID2-C", "UltiSID2-D" };
@@ -40,7 +40,7 @@ static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiS
 static const uint8_t tint_factors[] = { 0, 50, 100, 170 };
 
 static struct t_cfg_definition cfg_definition[] = {
-    { CFG_LED_MODE,             CFG_TYPE_ENUM,  "LedStrip Mode",                "%s", modes,        0,  5,  5  },
+    { CFG_LED_MODE,             CFG_TYPE_ENUM,  "LedStrip Mode",                "%s", modes,        0,  6,  5  },
     { CFG_LED_AUTOSID,          CFG_TYPE_ENUM,  "LedStrip Auto SID Mode",       "%s", en_dis,       0,  1,  1  },
     { CFG_LED_PATTERN,          CFG_TYPE_ENUM,  "LedStrip Pattern",             "%s", patterns,     0,  4,  0  },
     { CFG_LED_SIDSELECT,        CFG_TYPE_ENUM,  "LedStrip SID Select",          "%s", sidsel,       0,  7,  0  },
@@ -546,8 +546,41 @@ void BlingBoard :: run(void)
     static uint8_t backup[252];
     uint8_t key;
 
-    if (!BLINGBOARD_INSTALLED) { // No Bling Board
-        vTaskDelay(portMAX_DELAY); // wait forever
+    // SHIFT LOCK indicator on the video output
+    static const uint8_t shiftlock_glyph[100] = {
+        0x04, 0x04, 0x04, 0x0b, 0x0b, 0x0b, 0x0b, 0x04, 0x04, 0x04,
+        0x04, 0x04, 0x0b, 0x0b, 0x01, 0x01, 0x0b, 0x0b, 0x04, 0x04,
+        0x04, 0x0b, 0x0b, 0x01, 0x01, 0x01, 0x01, 0x0b, 0x0b, 0x04,
+        0x0b, 0x0b, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x0b, 0x0b,
+        0x0b, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x0b,
+        0x0b, 0x0b, 0x0b, 0x0b, 0x01, 0x01, 0x0b, 0x0b, 0x0b, 0x0b,
+        0x04, 0x04, 0x04, 0x0b, 0x01, 0x01, 0x0b, 0x04, 0x04, 0x04,
+        0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b,
+        0x0b, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x0b,
+        0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b, 0x0b,
+    };
+    C64_GLYPH_XSIZE = 9;
+    C64_GLYPH_YSIZE = 9;
+    C64_GLYPH_XPOS = 420;
+    C64_GLYPH_YPOS = 248;
+    for (int i = 0; i < 100; i++) {
+        C64_GLYPH_DATA[i] = shiftlock_glyph[i];
+    }
+
+    if (!BLINGBOARD_INSTALLED) { // No Bling Board: only the indicator on screen
+        install_high_irq(4, &BlingBoard :: irq_handler, this);
+        BLING_RX_IRQEN = 1;
+        while(1) {
+            if (xQueueReceive(key_queue, &key, portMAX_DELAY) == pdTRUE) {
+                if (key == BBKEY_SHIFT_LOCK) {
+                    if (BLING_RX_FLAGS & 0x02) {
+                        C64_GLYPH_ENABLE = 1;
+                    } else {
+                        C64_GLYPH_ENABLE = 0;
+                    }
+                }
+            }
+        }
     }
 
     setup_config_menu();
@@ -562,10 +595,12 @@ void BlingBoard :: run(void)
         if (xQueueReceive(key_queue, &key, speed) == pdTRUE) {
             if (key == BBKEY_SHIFT_LOCK) {
                 if (BLING_RX_FLAGS & 0x02) {
+                    C64_GLYPH_ENABLE = 1;
                     SHIFTLOCK_RED   = 0xC0;
                     SHIFTLOCK_GREEN = 0xA0;
                     SHIFTLOCK_BLUE  = 0x00;
                 } else {
+                    C64_GLYPH_ENABLE = 0;
                     SHIFTLOCK_RED   = 0x00;
                     SHIFTLOCK_GREEN = 0x00;
                     SHIFTLOCK_BLUE  = 0x00;
@@ -576,7 +611,6 @@ void BlingBoard :: run(void)
         v2 = C64_VOICE_ADSR(sidsel * 4 + 1);
         v3 = C64_VOICE_ADSR(sidsel * 4 + 2);
         v_total = v1 + v2 + v3;
-        LEDSTRIP_INTENSITY = intensity << 2;
 
         switch (mode) {
         case e_led_off: // Off
@@ -589,6 +623,7 @@ void BlingBoard :: run(void)
             LEDSTRIP_DATA[4] = 0;
             LEDSTRIP_DATA[5] = 0;
 
+            LEDSTRIP_INTENSITY = 0;
             LEDSTRIP_FROM = 0x00;
             LEDSTRIP_START = 0;
             if (autosid && (v_total > 0)) {
@@ -615,6 +650,7 @@ void BlingBoard :: run(void)
             LEDSTRIP_DATA[4] = 0;
             LEDSTRIP_DATA[5] = 0;
 
+            LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_FROM = 0x00;
             LEDSTRIP_START = 0;
 
@@ -631,6 +667,7 @@ void BlingBoard :: run(void)
             // etc
             fixed = { v1, v2, v3 };
             ShiftInColor(fixed);
+            LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_START = 0;
 
             if (autosid) {
@@ -657,6 +694,7 @@ void BlingBoard :: run(void)
             }
             fixed = tint_with_white(fixed, tint_factors[tint]);
             ShiftInColor(fixed);
+            LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_START = 0;
             if (autosid && (v_total > 0)) {
                 sid_timeout = SID_TIMEOUT_VALUE;
@@ -710,6 +748,9 @@ void BlingBoard :: run(void)
                 ConfigurePattern();
                 mode = e_led_sid;
             }
+            break;
+
+        case e_led_programmatic:
             break;
 
         default:
@@ -779,6 +820,10 @@ void BlingBoard :: effectuate_settings(void)
         case e_led_fixed:
             MapSingleColor();
             break;
+        case e_led_programmatic:
+            C64_VIC_SPLIT = 1; // allow range D200-D2FF to control the LEDs
+            MapDirect();
+            break;
         default:
             ConfigurePattern();
             break;
@@ -790,6 +835,7 @@ void BlingBoard :: update_menu()
 {
     switch(cfg->get_value(CFG_LED_MODE)) {
     case e_led_off:
+    case e_led_programmatic:
         cfg->find_item(CFG_LED_PATTERN)->setEnabled(false);
         cfg->find_item(CFG_LED_INTENSITY)->setEnabled(false);
         cfg->find_item(CFG_LED_FIXED_COLOR)->setEnabled(false);

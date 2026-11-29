@@ -41,7 +41,11 @@ public:
     }
 
     void getDisplayString(char *buffer, int width, UserInterface *ui) {
+#if COMMODORE
+        sprintf(buffer, "%8s%#s \e\x0d%s", "FTP", width-18, "Remote FTP Servers", "Ready");
+#else
         sprintf(buffer, "%8s%#s \e\x0d%s", "Ftp", width-18, "Remote FTP Servers", "Ready");
+#endif
     }
 
     void fetch_context_items(IndexedList<Action *>&items) {

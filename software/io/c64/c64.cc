@@ -135,7 +135,11 @@ C64::C64()
 
     register_store(0x43363420, "C64 and Cartridge Settings", c64_config);
     cfg->set_alt_name("Cartridge and ROM Settings");
+#if COMMODORE
+    cfg->set_sort_order(SORT_ORDER_CFG_CARTROM);
+#else
     cfg->set_sort_order(SORT_ORDER_CFG_MEM);
+#endif
 
 #ifdef U64
     cfg->set_change_hook(CFG_C64_CART_PREF, C64::setCartPref);
@@ -313,6 +317,43 @@ void C64::set_emulation_flags(void)
 {
     cart_def *def = &current_cart_def;
 
+#if COMMODORE
+    // Registers are only written when their value changes; rewriting them with
+    // the value they already hold is avoided.
+    uint8_t reu_size = cfg->get_value(CFG_C64_REU_SIZE);
+    uint8_t reu_enable = (cfg->get_value(CFG_C64_REU_EN) == 1) ? 1 : 0;
+    if (C64_REU_SIZE != reu_size) {
+        C64_REU_ENABLE = 0;
+        C64_REU_SIZE = reu_size;
+    }
+    if (C64_REU_ENABLE != reu_enable) {
+        C64_REU_ENABLE = reu_enable;
+    }
+
+    uint8_t sampler_enable = 0;
+    if (getFpgaCapabilities() & CAPAB_SAMPLER) {
+        printf("Sampler found in FPGA... IO map: ");
+        if (cfg->get_value(CFG_C64_MAP_SAMP)) {
+            printf("Enabled!\n");
+            sampler_enable = 1;
+        } else {
+            printf("disabled.\n");
+        }
+    }
+    if (C64_SAMPLER_ENABLE != sampler_enable) {
+        C64_SAMPLER_ENABLE = sampler_enable;
+    }
+    if (getFpgaCapabilities() & CAPAB_COMMAND_INTF) {
+        int choice = cfg->get_value(CFG_CMD_ENABLE);
+        uint8_t cmd_enable = !!choice;
+        if (CMD_IF_SLOT_BASE != 0x47) {
+            CMD_IF_SLOT_BASE = 0x47; // $$DF1C
+        }
+        if (CMD_IF_SLOT_ENABLE != cmd_enable) {
+            CMD_IF_SLOT_ENABLE = cmd_enable;
+        }
+    }
+#else
     C64_REU_ENABLE = 0;
     C64_SAMPLER_ENABLE = 0;
     if (getFpgaCapabilities() & CAPAB_COMMAND_INTF) {
@@ -337,6 +378,7 @@ void C64::set_emulation_flags(void)
         CMD_IF_SLOT_ENABLE = !!choice;
         CMD_IF_SLOT_BASE = 0x47; // $$DF1C
     }
+#endif
 
 #if U64
     C64_PHI2_EDGE_RECOVER = 0;
@@ -356,6 +398,14 @@ void C64::set_emulation_flags(void)
     dump_hex(((uint8_t *)(C64_CARTREGS_BASE + 0x0)), 16);
 }
 
+// Two asserts further down compile their line number into the firmware. From
+// here on each build counts lines the way its reference does: the official
+// 1.2.1 source and the upstream file.
+#if COMMODORE
+#line 367
+#else
+#line 354
+#endif
 bool C64::exists(void)
 {
     if (phi2_present()) {

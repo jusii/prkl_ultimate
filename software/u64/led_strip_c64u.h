@@ -36,6 +36,7 @@ typedef enum {
     e_led_rsparkle,
     e_led_sparkle,
     e_led_default,
+    e_led_programmatic,
 } led_mode_t;
 
 typedef struct { uint8_t r, g, b; } RGB;

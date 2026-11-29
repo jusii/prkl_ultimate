@@ -96,7 +96,11 @@ C64_Subsys::C64_Subsys(C64 *machine)  : SubSystem(SUBSYSID_C64)
 	fm = FileManager :: getFileManager();
 	taskHandle = 0;
 
+#if COMMODORE
+	taskCategory = TasksCollection :: getCategory("Power & Reset", SORT_ORDER_C64);
+#else
 	taskCategory = TasksCollection :: getCategory("C64 Machine", SORT_ORDER_C64);
+#endif
 }
 
 C64_Subsys::~C64_Subsys() {

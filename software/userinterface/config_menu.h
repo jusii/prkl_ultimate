@@ -132,16 +132,69 @@ public:
 
 };
 
+#if COMMODORE
+// Short names for the pages of the settings menu
+struct t_config_page_alias {
+    const char *name;
+    const char *alias;
+};
+
+static const t_config_page_alias config_page_aliases[] = {
+    { "Video Configuration",        "Video" },
+    { "SID Sockets Configuration",  "SID Sockets" },
+    { "UltiSID Configuration",      "UltiSID" },
+    { "SID Player Behavior",        "SID Player" },
+    { "LED Lighting",               "LEDs" },
+    { "Cartridge and ROM Settings", "Cartridge and ROM" },
+    { "Memory Configuration",       "Memory" },
+    { "Turbo Settings",             "Turbo" },
+    { "User Interface Settings",    "User Interface" },
+    { "Power Settings",             "Power" },
+    { "Drive A Settings",           "Drive A" },
+    { "Drive B Settings",           "Drive B" },
+    { "SoftIEC Drive Settings",     "SoftIEC" },
+    { "Tape Settings",              "Tape" },
+    { "Printer Settings",           "Printer" },
+    { "Modem Settings",             "Modem" },
+    { "Joystick Settings",          "Joystick" },
+    { "Ethernet Settings",          "Ethernet" },
+    { "WiFi settings",              "Wi-Fi" },
+    { "Network Settings",           "Network" },
+};
+
+inline const char *config_page_alias(const char *name)
+{
+    for (int i = 0; i < 20; i++) {
+        if (strcmp(name, config_page_aliases[i].name) == 0) {
+            return config_page_aliases[i].alias;
+        }
+    }
+    return NULL;
+}
+#endif
+
 class BrowsableConfigStore: public Browsable
 {
     ConfigStore *store;
+#if COMMODORE
+    const char *alias;
+#endif
     IndexedList<Browsable *> children;
     public:
     BrowsableConfigStore(ConfigStore *s) :
             children(4, NULL)
     {
         store = s;
+#if COMMODORE
+        alias = NULL;
+#endif
     }
+#if COMMODORE
+    void setAlias(const char *a)
+    {
+        alias = a;
+    }
+#endif
     ~BrowsableConfigStore()
     {
         for (int i = 0; i < children.get_elements(); i++) {
@@ -168,6 +221,11 @@ class BrowsableConfigStore: public Browsable
 
     const char *getName()
     {
+#if COMMODORE
+        if (alias) {
+            return alias;
+        }
+#endif
         return store->get_alt_store_name();
     }
 
@@ -195,13 +253,25 @@ class BrowsableConfigStore: public Browsable
 class BrowsableConfigGroup: public Browsable
 {
     ConfigGroup *group;
+#if COMMODORE
+    const char *alias;
+#endif
     IndexedList<Browsable *> children;
     public:
     BrowsableConfigGroup(ConfigGroup *g) :
             children(4, NULL)
     {
         group = g;
+#if COMMODORE
+        alias = NULL;
+#endif
     }
+#if COMMODORE
+    void setAlias(const char *a)
+    {
+        alias = a;
+    }
+#endif
     ~BrowsableConfigGroup()
     {
         for (int i = 0; i < children.get_elements(); i++) {
@@ -223,6 +293,11 @@ class BrowsableConfigGroup: public Browsable
 
     const char *getName()
     {
+#if COMMODORE
+        if (alias) {
+            return alias;
+        }
+#endif
         return group->getName();
     }
 
@@ -280,6 +355,34 @@ public:
     IndexedList<Browsable *> *getSubItems(int &error)
     {
         if (children.get_elements() == 0) {
+#if COMMODORE
+            children.append(new BrowsableHeader("Video Settings", SORT_ORDER_HDR_VIDEO));
+            children.append(new BrowsableHeader("Audio Settings", SORT_ORDER_HDR_AUDIO));
+            children.append(new BrowsableHeader("System Settings", SORT_ORDER_HDR_SYSTEM));
+            children.append(new BrowsableHeader("Peripheral Settings", SORT_ORDER_HDR_PERIPH));
+            children.append(new BrowsableHeader("Network Settings", SORT_ORDER_HDR_NETWORK));
+
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_AUDIO-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_SYSTEM-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_PERIPH-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_NETWORK-1));
+
+            IndexedList<ConfigStore *> *storeList = ConfigManager::getConfigManager()->getStores();
+            for (int i = 0; i < storeList->get_elements(); i++) {
+                if (!(*storeList)[i]->isHidden()) {
+                    BrowsableConfigStore *bs = new BrowsableConfigStore((*storeList)[i]);
+                    bs->setAlias(config_page_alias((*storeList)[i]->get_alt_store_name()));
+                    children.append(bs);
+                }
+            }
+
+            IndexedList<ConfigGroup *> *groupList = ConfigGroupCollection::getGroups();
+            for (int i = 0; i < groupList->get_elements(); i++) {
+                BrowsableConfigGroup *bg = new BrowsableConfigGroup((*groupList)[i]);
+                bg->setAlias(config_page_alias((*groupList)[i]->getName()));
+                children.append(bg);
+            }
+#else
             children.append(new BrowsableHeader("-- Audio / Video --", SORT_ORDER_HDR_AUVID));
             children.append(new BrowsableHeader("-- System Setup --", SORT_ORDER_HDR_C64));
             children.append(new BrowsableHeader("-- User Interface --", SORT_ORDER_HDR_USERIF));
@@ -306,6 +409,7 @@ public:
             for (int i = 0; i < groupList->get_elements(); i++) {
                 children.append(new BrowsableConfigGroup((*groupList)[i]));
             }
+#endif
             children.sort(Browsable::compare_sortorder);
         }
         return &children;

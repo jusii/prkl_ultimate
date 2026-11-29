@@ -39,6 +39,7 @@ typedef enum {
     e_led_rainbow,
     e_led_rsparkle,
     e_led_default,
+    e_led_programmatic,
 } led_mode_t;
 
 class BlingBoard : public ConfigurableObject

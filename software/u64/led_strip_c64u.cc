@@ -52,7 +52,7 @@ static void init(void *_a, void *_b)
 InitFunction ledstrip_init_func("LED Strip", init, NULL, NULL, 61);
 
 
-static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Sparkle", "Default" };
+static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Sparkle", "Default", "Programmatic" };
 static const char *patterns[] = { "SingleColor", "Left to Right", "Right to Left", "Serpentine", "Outward"};
 static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiSID1-D",
                                 "UltiSID2-A", "UltiSID2-B", "UltiSID2-C", "UltiSID2-D" };
@@ -60,7 +60,7 @@ static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiS
 
 static struct t_cfg_definition cfg_definition[] = {
 //    { CFG_LED_TYPE,             CFG_TYPE_ENUM,  "LedStrip Type",                "%s", types,        0,  1,  1  },
-    { CFG_LED_MODE,             CFG_TYPE_ENUM,  "LedStrip Mode",                "%s", modes,        0,  6,  6  },
+    { CFG_LED_MODE,             CFG_TYPE_ENUM,  "LedStrip Mode",                "%s", modes,        0,  7,  6  },
     { CFG_LED_AUTOSID,          CFG_TYPE_ENUM,  "LedStrip Auto SID Mode",       "%s", en_dis,       0,  1,  1  },
     { CFG_LED_PATTERN,          CFG_TYPE_ENUM,  "LedStrip Pattern",             "%s", patterns,     0,  4,  0  },
     { CFG_LED_SIDSELECT,        CFG_TYPE_ENUM,  "LedStrip SID Select",          "%s", sidsel,       0,  7,  0  },
@@ -142,6 +142,7 @@ LedStrip :: LedStrip()
     // may not yet been written in the global variable.
 	ledstrip = this; 
     register_store(0x4C454453, "LED Strip Settings", cfg_definition);
+    cfg->set_sort_order(SORT_ORDER_CFG_LEDS);
 
     //cfg->set_change_hook(CFG_LED_TYPE,      LedStrip :: hot_effectuate);
     cfg->set_change_hook(CFG_LED_PATTERN,   LedStrip :: hot_effectuate);
@@ -364,7 +365,6 @@ void LedStrip :: run(void)
         v2 = C64_VOICE_ADSR(sidsel * 4 + 1);
         v3 = C64_VOICE_ADSR(sidsel * 4 + 2);
         v_total = v1 + v2 + v3;
-        LEDSTRIP_INTENSITY = intensity << 2;
 
         switch (mode) {
         case e_led_off: // Off
@@ -384,6 +384,10 @@ void LedStrip :: run(void)
             }
 
             U64_LEDSTRIP_EN = 0;
+            break;
+        case e_led_programmatic:
+            U64_LEDSTRIP_EN = 1;
+            vTaskDelay(200); // do nothing, but keep the loop on
             break;
         case e_led_fixed: // Fixed Color
             offset = 0;
@@ -616,6 +620,10 @@ void LedStrip :: effectuate_settings(void)
         case e_led_sparkle:
             MapDirect();
             break;
+        case e_led_programmatic:
+            C64_VIC_SPLIT = 1; // allow range D200-D2FF to control the LEDs
+            MapDirect();
+            break;
         default:
             ConfigurePattern();
             break;
@@ -656,6 +664,7 @@ void LedStrip :: update_menu()
 {
     switch(cfg->get_value(CFG_LED_MODE)) {
     case e_led_off:
+    case e_led_programmatic:
         cfg->find_item(CFG_LED_PATTERN)->setEnabled(false);
         cfg->find_item(CFG_LED_INTENSITY)->setEnabled(false);
         cfg->find_item(CFG_LED_FIXED_COLOR)->setEnabled(false);
