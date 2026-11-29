@@ -179,7 +179,10 @@ int MainMenu :: handle_key(int c)
             return 0;
         case KEY_CTRL_L:
             reset_quick_seek();
-            state->refresh = true;
+            // The main menu is a context menu without a browser state
+            if (state) {
+                state->refresh = true;
+            }
             user_interface->run_editor(textLog.getText(), textLog.getLength());
             draw();
             return 0;
