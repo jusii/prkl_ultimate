@@ -343,9 +343,11 @@ public:
                 }
             }
             // Also list network interfaces. Todo: Make these part of the objects_with_root_entry
+#ifndef COMMODORE
             for(int i=0; i < NetworkInterface :: getNumberOfInterfaces(); i++) {
                 children.append(new BrowsableNetwork(this, i));
             }
+#endif
 		}
 		error = 0;
 		return &children;

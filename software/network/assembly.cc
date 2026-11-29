@@ -42,7 +42,7 @@ int Assembly :: connect_to_server(void)
     InitReqMessage(&this->response);
     this->response.usedAsResponseFromServer = 1;
 
-#if U64==2    
+#if U64==2 && !COMMODORE
     if (!(U64II_BLACKBOARD & 1)) {
         return -1;
     }

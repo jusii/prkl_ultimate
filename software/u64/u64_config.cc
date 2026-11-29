@@ -1117,12 +1117,17 @@ void U64Config :: effectuate_settings()
     setCpuSpeed(cfg->find_item(CFG_SPEED_REGS));
 
     //printf("U64Config :: effectuate_settings()\n");
+#if COMMODORE
+    uint8_t sp_vol = cfg->get_value(CFG_SPEAKER_VOL);
+    U2PIO_SPEAKER_EN = sp_vol ? (sp_vol << 1) | 0x01 : 0;
+#else
     if (cfg->get_value(CFG_SPEAKER_EN)) {
         uint8_t sp_vol = cfg->get_value(CFG_SPEAKER_VOL);
         U2PIO_SPEAKER_EN = sp_vol ? (sp_vol << 1) | 0x01 : 0;
     } else {
         U2PIO_SPEAKER_EN = 0;
     }
+#endif
     C64_SCANLINES    = cfg->get_value(CFG_SCANLINES);
     hdmiSetting = cfg->get_value(CFG_HDMI_ENABLE);
 
