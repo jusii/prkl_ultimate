@@ -70,10 +70,29 @@ static void _write_protect(Window* window, Flash *flash, int kilobytes)
     flash->protect_enable();
 }
 
+// Where the application lives in flash depends on the FPGA: the bitstream of
+// the XC7A100T is larger, so its application starts higher. Writing the 50T
+// address on a 100T board would overwrite the bitstream.
+static bool app_flash_address(uint8_t fpga_type, int *address)
+{
+    switch (fpga_type) {
+    case 2: // XC7A50T
+        *address = 0x220000;
+        return true;
+    case 3: // XC7A100T
+        *address = 0x3C0000;
+        return true;
+    }
+    return false;
+}
+
 bool burn(Window* window)
 {
-    if ((!flash2) ||
-        (user_interface->popup(CONFIRM_MSG " " APPL_VERSION_ASCII "?", BUTTON_YES | BUTTON_NO) != BUTTON_YES)) {
+    int app_address = 0;
+    if (!flash2 || !app_flash_address(getFpgaType(), &app_address)) {
+        return false;
+    }
+    if (user_interface->popup(CONFIRM_MSG " " APPL_VERSION_ASCII "?", BUTTON_YES | BUTTON_NO) != BUTTON_YES) {
         return false;
     }
 
@@ -81,7 +100,7 @@ bool burn(Window* window)
     window_print(window, "\033\021"); // WHITE
 
     flash2->protect_disable();
-    bool Ok = flash_buffer_at(flash2, window, 0x220000, false, &_ultimate_app_start,  &_ultimate_app_end,  "V1.0", "\033\021" APPL_NAME);
+    bool Ok = flash_buffer_at(flash2, window, app_address, false, &_ultimate_app_start,  &_ultimate_app_end,  "V1.0", "\033\021" APPL_NAME);
     if (Ok)
         window_print(window, "Programming OK!  \n");
     else
@@ -201,7 +220,9 @@ void do_kickstart(void)
     //window->move_cursor(0, 2);
 
     unsigned int fpgav = getFpgaVersion();
-    window_print(window,     "FPGA:      1%02X\n",fpgav);
+    uint8_t fpga_type = getFpgaType();
+    const char *fpga_types[] = { "5CEBA2", "5CEBA4", "XC7A50T", "XC7A100T" };
+    window_print(window,     "FPGA:      1%02X %s\n", fpgav, (fpga_type < 4) ? fpga_types[fpga_type] : "?");
     //window->move_cursor(0, 3);
 
     if (fpgav != REQUIRED_FPGA_VERSION) {
@@ -218,6 +239,12 @@ void do_kickstart(void)
         if (Ok) {
           flash2 = get_flash();
           window_print(window, "Flash:     %s\n", flash2->get_type_string());
+        }
+        int app_address;
+        if (Ok && !app_flash_address(fpga_type, &app_address)) {
+            window_print(window, "\033\022Unknown FPGA type %d.\nNot flashing.\n", fpga_type);
+            user_interface->popup("FPGA type not supported", BUTTON_OK);
+            Ok = false;
         }
 #endif
     }
