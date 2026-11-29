@@ -42,7 +42,7 @@
 #define RELEASE_TYPE_ALPHA  2
 
 #if COMMODORE
-#define APPL_VERSION_NUMBER "1.2.1"
+#define APPL_VERSION_NUMBER "1.2.1s2p9"
 #else
 #define APPL_VERSION_NUMBER "3.15"
 #endif
