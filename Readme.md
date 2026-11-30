@@ -135,9 +135,19 @@ A later prkl version is installed the same way, over the old one.
 
 ## Going back to the official firmware
 
-Run the official updater for your firmware version (`update_1.2.1.ue2` or `.cfw`) like any update. It rewrites the firmware application, so prkl is gone afterwards. It also puts the official web page back.
+Run the official updater for your firmware version (`update_1.2.1.ue2` or `.cfw`) with "Run Update", like any update. It rewrites the firmware application, so prkl is gone afterwards.
 
-**This has not been tested yet from prkl 1.2.1.** Keep the official update file at hand before you flash.
+This was tested on the XC7A50T machine with the `.ue2` form: from prkl `1.2.1s2p12` in flash, `update_1.2.1.ue2` was accepted and the machine came back as official 1.2.1. The `.cfw` form was not run.
+
+**Note your settings first.** The official updater asks "Reformat Flash Memory? (Recommended)". If you answer yes:
+
+- every setting is back at its factory default, the video mode included
+- the files in `/Flash` are gone: `server.json`, `branding.json` and the web page you uploaded. The updater installs the official web page
+- the network services (web, FTP, telnet) are off until you switch them on again in the menu
+
+That is the state the machine was in after the test. What stays if you answer no was not tried.
+
+Keep the official update file at hand before you flash prkl.
 
 A SoftPatch needs no way back: power off, power on.
 
@@ -151,7 +161,7 @@ To install prkl's page, with FTP enabled on the machine:
 
     ./upload-html.sh <address of the machine>
 
-or copy `html/index.html` to `/Flash/html/index.html` yourself. Keep a copy of the old file if you want it back; the official updater also restores it.
+or copy `html/index.html` to `/Flash/html/index.html` yourself. Keep a copy of the old file if you want it back; the official updater also installs the official page again.
 
 Notes:
 
