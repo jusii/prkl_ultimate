@@ -9,6 +9,12 @@ This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1*
 
 Current version: **`1.2.1s2p12`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `12`.
 
+> **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
+>
+> The **SoftPatch is safe to try** on any machine. It runs from RAM, writes nothing, and a power cycle brings back what was there. Its checks stop it before it starts anything if the machine does not match. The FlashPatch on an untested machine is at your own risk.
+>
+> If you try either patch on such a machine, please [report how it went](https://github.com/jusii/prkl_ultimate/issues). See [Files](#files) for what to include.
+
 ---
 
 ## What you get
@@ -48,6 +54,9 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - Fixed: an oversized `branding.json` could write outside its tables.
 - Fixed: C=+L in the main menu wrote through a null pointer.
 - Fixed: the C64 Screen page drew the BASIC start screen with the menu font. It now also shows the border and background colours.
+- Fixed: `branding.json` was read again for every telnet connection, which leaked a little memory each time. It is read once.
+- Fixed: the heap figures in System Information and in the developer heap line showed zero.
+- Fixed: a search on a home server that answers with many matches at once failed.
 - `/v1/info` reports the product as "C64 Ultimate" whatever the branding, because tools on the network look for that name.
 
 ### Dropped, and why
@@ -90,7 +99,19 @@ What has been tested:
 | Commodore 64 Ultimate, FPGA XC7A50T | `.ue2` and `.cfw` tested | `.ue2` tested, `.cfw` not run |
 | Machines with the larger FPGA XC7A100T | **untested** | **untested** |
 
-Nobody has run prkl on an XC7A100T machine: we do not have one. The FlashPatch has the write address for it from the official updater's source, and that is all that can be said.
+> **The XC7A100T machines are not tested.** Nobody on the project has one. The FlashPatch has the write address for that FPGA from the official updater's source, and that is all that can be said.
+>
+> The **SoftPatch is safe to try** on any machine: it runs from RAM, writes nothing, and a power cycle brings back what was there. Its checks stop it before it starts anything if the machine does not match. The FlashPatch on an untested machine is at your own risk.
+>
+> If you try either patch on such a machine, please report how it went in the [issues](https://github.com/jusii/prkl_ultimate/issues):
+>
+> - which machine
+> - the FPGA type the loader shows (the "FPGA:" line)
+> - the file you used, `.ue2` or `.cfw`
+> - what the loader printed
+> - whether the firmware started
+>
+> A report that it works is as useful as one that it does not.
 
 prkl has no full updater for release. The build can make one (`INTERNAL_Prkl_FullUpdate_*`); it also rewrites the FPGA core, the Wi-Fi module and the ROMs, and it is a development tool only.
 
@@ -236,7 +257,7 @@ They work while the menu is open.
 | C=+Z | Reboot |
 | C=+B | Power cycle |
 | C=+K | Power off |
-| C=+J | Swap joystick ports |
+| C=+J | Swap joystick ports (a WASD mode stays selected) |
 | C=+L | Show the log |
 | HOME | Go to the home directory |
 | C=+HOME | Set the current directory as home |
