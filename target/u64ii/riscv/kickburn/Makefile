@@ -146,8 +146,8 @@ LINKMETHOD = ld
 
 include ../../../common/rules.mk
 
-ifeq ($(COMMERCIAL)$(BRANDING),11)
-# The C64 Ultimate web page is the stock one with a few texts replaced
+ifeq ($(BRANDING),1)
+# The branded web page is the stock one with a few texts replaced
 $(OUTPUT)/index.html: $(PATH_SW)/../html/index.html $(PATH_SW)/../html/index_c64u.sed
 	@mkdir -p $(OUTPUT)
 	@sed -f $(PATH_SW)/../html/index_c64u.sed $< > $@
