@@ -273,7 +273,54 @@ Copyright © Gideon Zweijtzer, SpiffyCrew et al. See [AUTHORS](AUTHORS.txt).
 
 Gideon is the main author of the original project. He is not involved in this patch.
 
-GPLv3 gives you the right to run modified firmware on a device that ships with GPLv3 software. It also means that what you do to your machine is your responsibility. The Spiffy crew wrote about this at length; their notes on licensing and their FAQ are in the [Spiffy_Ultimate Readme](https://github.com/spiffycrew/Spiffy_Ultimate).
+The notes below are the Spiffy crew's, in their words. Their FAQ and closing remarks are in the [Spiffy_Ultimate Readme](https://github.com/spiffycrew/Spiffy_Ultimate).
+
+## Notes on Licensing
+On social media we've seen some project-related discussions about the license, potential relicensing, and whether installing modified firmware could or should be prevented.
+We'd like to clarify a few points:
+
+### It's GPL
+* The original project has been released under the open-source license [GPLv3 by its original creator](LICENSE.txt) (at least since 2011).
+* Over the years, [dozens](AUTHORS.txt) of people have contributed. _(The vast majority of the work, of course, was done by Gideon, who deserves almost all the praise for his excellent work and long-term commitment!)_
+* The GPL does not distinguish between large and small contributions, nor does it depend on who owns or maintains a repository or who initiated a project.
+Every developer owns the copyright for their contributions. Even if it's just a single line of code - you own the copyright for your work.
+Relicensing a GPLed project thus requires the explicit permission of *every single* contributor.
+Otherwise, the contributions of non-consenting contributors would need to be removed. Neither of these options is practical for an open-source project that has existed for many years - and accepted contributions.
+* Even if a project fork was successfully relicensed as closed-source, that would cut it off from any further contributions from the original GPL-licensed project.
+What you clearly cannot do, of course, is run an open-source GPL-licensed project as a front end - and then quietly move community contributions from the GPL project into a closed-source back end fork.
+* The GPL requires any derivative work to be released under the same license. So, no matter how much a project fork is changed or how much bling is added, it remains under the GPL.
+
+This entire discussion, however, is a storm in a teacup, since the fork in question is in fact published (see [3.14](https://github.com/GideonZ/1541ultimate/commits/v3.14) and [1.1.0](https://github.com/GideonZ/1541ultimate/commits/1.1.0)) including the GPLv3 license attribution - as it needed to.
+
+* By the way, if you’re still unsure about the versions, you can compare the Git commit IDs of the referenced source trees with the "Git hash" shown under "System Information" (when running the official firmware 3.14 or 1.1.0) to confirm that they match the exact source trees used to build those firmware images.
+
+* You can also check their Git history to verify that they are forks of the original open-source project and still include community contributions from many [AUTHORS](AUTHORS.txt).
+
+So, it's GPLv3. Just glad we could clarify this. 😊
+
+### GPLv3 & The Right to Tinker
+The (original) project is licensed under GPLv3 - not GPLv2. That may seem like a minor detail. It is not. GPLv3 explicitly added the "_right to tinker_", which GPLv2 lacked.
+
+You can check the details in the [LICENSE](LICENSE.txt), or, read the GNU project's [GPLv3 guide](https://www.gnu.org/licenses/quick-guide-gplv3):
+
+> Some companies have created various different kinds of devices that run GPLed software, and then rigged the hardware so that they can change the software that's running, but you cannot.
+> 
+> Protecting Your Right to Tinker
+> 
+> Tivoization is a dangerous attempt to curtail users' freedom: the right to modify your software will become meaningless if none of your computers let you do it.
+> GPLv3 stops tivoization by requiring the distributor to provide you with whatever information or data is necessary to install modified software on the device.
+> This may be as simple as a set of instructions, or it may include special data such as cryptographic keys or information about how to bypass an integrity check in the hardware.
+> It will depend on how the hardware was designed - but no matter what information you need, you must be able to get it.
+
+So, tinkering with a hardware device shipped with firmware based on a GPLv3 sources is legal - and is, in fact, one of the key rights GPLv3 was designed to protect.
+That is good news. If you bought a device running GPLv3-based firmware, you can request the vendor to release the source code and allow you to build and install modified firmware (which has worked just fine for us, so we’re good... so far! 😄).
+And you have this right - even if a vendor failed to notify you about your rights, as required by the GPL (license information must be embedded in or provided with every shipped unit and software/firmware release).
+
+Again, glad we could clarify this.
+
+### However...
+You have the right to tinker, but you also take responsiblity once you modify a device's firmware.
+If you break or brick something, don't blame the hardware vendor - nor us, nor anyone else...
 
 ## Trademarks
 
