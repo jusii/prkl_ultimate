@@ -20,7 +20,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 ### From Spiffy
 
 - **SoftPatch and FlashPatch loaders** ("kickstart" and "kickburn"). The SoftPatch starts the firmware from RAM and writes nothing.
-- **Hotkeys in every menu**: C=+X reset, C=+Z reboot, C=+B power cycle, C=+O power off. C=+J (swap joysticks), C=+L (log) and HOME / C=+HOME (go to / set the home directory) work in the main menu too.
+- **Hotkeys in every menu**: C=+X reset, C=+Z reboot, C=+B power cycle, C=+K power off. (Spiffy's firmware and prkl 1.1.0 had power off on C=+O; see below.) C=+J (swap joysticks), C=+L (log) and HOME / C=+HOME (go to / set the home directory) work in the main menu too.
 - **A list of search services** instead of one fixed server, with an optional `server.json`. See [Search services](#search-services).
 - **Custom branding** from an optional `branding.json`. See [Branding](#branding).
 - **Trademarks removed** from the texts on screen. See [Branding](#branding).
@@ -235,7 +235,7 @@ They work while the menu is open.
 | C=+X | Reset the C64 |
 | C=+Z | Reboot |
 | C=+B | Power cycle |
-| C=+O | Power off |
+| C=+K | Power off |
 | C=+J | Swap joystick ports |
 | C=+L | Show the log |
 | HOME | Go to the home directory |

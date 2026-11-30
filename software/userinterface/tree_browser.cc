@@ -595,7 +595,7 @@ int TreeBrowser :: handle_key(int c)
                user_interface->cfg->write();
            }
            break;
-        case KEY_CTRL_O: // power OFF
+        case KEY_CTRL_K: // power OFF
         {
             SubsysCommand* cmd = new SubsysCommand(NULL, SUBSYSID_C64, MENU_C64_POWEROFF, (int)0, "", "");
             cmd->execute();

@@ -327,7 +327,7 @@ static const char prkl_about_text[] =
     "  X  Reset        J  Joystick swap\n"
     "  Z  Reboot       L  Show log\n"
     "  B  Power Cycle\n"
-    "  O  Power Off\n";
+    "  K  Power Off\n";
 
 SubsysResultCode_e MainMenu :: S_prkl_about(Action *act, void *context)
 {

@@ -41,6 +41,7 @@ public:
 #define KEY_CTRL_E 0x05
 #define KEY_CTRL_I 0x09
 #define KEY_CTRL_J 0x0A
+#define KEY_CTRL_K 0x0B
 #define KEY_CTRL_L 0x0C
 #define KEY_CTRL_N 0x0E
 #define KEY_CTRL_O 0x0F

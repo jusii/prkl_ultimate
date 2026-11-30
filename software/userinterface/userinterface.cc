@@ -107,7 +107,7 @@ static const char *helptext =
         "C= X:       C64 Reset (Spiffy!)\n"
         "C= Z:       C64 Reboot (Spiffy!)\n"
         "C= B:       Power Cycle (Spiffy!)\n"
-        "C= O:       Power OFF (Spiffy!)\n"
+        "C= K:       Power OFF (Spiffy!)\n"
         "\n"
         "HOME:       Enter home directory\n"
         "C= HOME:    Set current dir as home\n"
@@ -727,7 +727,7 @@ void UserInterface :: set_screen_title()
         screen->move_cursor(28, 0);
         if (prkl_banner_hotkeys) {
             screen->output("\e1");
-            screen->output(" B=CYC O=OFF");
+            screen->output(" B=CYC K=OFF");
         } else {
             screen->output(color_code);
             screen->output("\er\x1e\x12\x12\x12\x12\x12\x12\x12\x12\x12\x12\x12");
