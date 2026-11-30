@@ -1041,13 +1041,26 @@ $(document).ready(async function () {
         return score >= 2;
     }
 
+    let screenBusy = false;
     async function refreshScreen(force) {
         if (screenPaused && !force) return;
         if (!$('#screenview').is(':visible')) return;
+        // One frame at a time: on a slow link the timer would otherwise
+        // stack up requests faster than the device answers them.
+        if (screenBusy) return;
+        screenBusy = true;
+        try {
+            await drawScreen();
+        } finally {
+            screenBusy = false;
+        }
+    }
+
+    async function drawScreen() {
         let chars = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: '0400', length: 1000 });
         let cols  = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd800', length: 1000 });
         let d018  = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd018', length: 1 });
-        if (chars[0] !== 200 || cols[0] !== 200) {
+        if (chars[0] !== 200 || cols[0] !== 200 || chars[1].length < 1000 || cols[1].length < 1000) {
             $('#screenstatus').text('Read failed (' + chars[0] + '/' + cols[0] + ')');
             return;
         }
