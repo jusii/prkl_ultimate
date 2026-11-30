@@ -60,7 +60,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 
 ### Differences from official 1.2.1 you may notice
 
-- **C=+O is Power Off**, as in Spiffy's firmware. Official 1.2.1 uses C=+O in the file browser for the machine code monitor. In prkl the monitor is opened from the action menu (F1 in the file browser). This choice is not final.
+- **Power Off is C=+K**, not C=+O as in Spiffy's firmware and prkl 1.1.0. C=+O opens the machine code monitor from the file browser, as in the official firmware.
 - Network interfaces are not listed in the file browser. Official 1.2.1 does not list them either; prkl 1.1.0 did. Also not final.
 - The search opens with a box to pick the service, because there are two by default.
 
