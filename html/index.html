@@ -1808,24 +1808,34 @@ function disassembler(startInt, byteArray) {
         flex-grow: 1;
         padding: 20px;
         display: none;
+        min-width: 0;
     }
     #streamsctrl {
         flex-grow: 1;
         padding: 20px;
         display: none;
+        min-width: 0;
     }
     .screencanvas {
         background: #352879;
         image-rendering: pixelated;
         border: 16px solid #6C5EB5;
-        width: 640px;
-        height: 480px;
+        box-sizing: border-box;
+        width: 672px;
+        max-width: 100%;
+        height: auto;
+        aspect-ratio: 672 / 512;
     }
     .streamrow {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         margin-bottom: 8px;
+    }
+    .pagenote {
+        font-size: 0.9em;
+        opacity: 0.7;
     }
     .streamrow label {
         width: 60px;
@@ -1833,6 +1843,8 @@ function disassembler(startInt, byteArray) {
     }
     .streamrow input[type=text] {
         width: 200px;
+        max-width: 100%;
+        box-sizing: border-box;
         padding: 4px;
     }
     .streamstatus {
@@ -2194,7 +2206,7 @@ div#left-nav a.darkmode {
             <b>Refresh</b> for a fresh frame, or <b>Play</b> to poll continuously
             (4 Hz). Works for text-mode programs (BASIC, menus, GEOS-text);
             bitmap modes won't render correctly.</p>
-            <p style="font-size: 0.9em; color: #666;">
+            <p class="pagenote">
             Note: each refresh briefly pauses the 6510 to DMA-read C64 RAM. Harmless
             for menus, BASIC, and most programs, but a vbl-tight demo or running
             disk operation may glitch slightly during Live polling. Use single
@@ -2217,7 +2229,7 @@ div#left-nav a.darkmode {
             <p>Start/stop UDP streams. Defaults are <b>multicast</b> (239.0.1.64–66) — receiver joins the group, no ARP/host lookup needed. Unicast IPs work too if the host is up on your LAN.</p>
 
             <div class="streamrow">
-                <label>Video</label>
+                <label for="streamip_video">Video</label>
                 <input type="text" id="streamip_video" value="239.0.1.64:11000">
                 <input type="button" id="streamstart_video" value="Start">
                 <input type="button" id="streamstop_video" value="Stop">
@@ -2225,7 +2237,7 @@ div#left-nav a.darkmode {
                 <span id="streamstatus_video" class="streamstatus"></span>
             </div>
             <div class="streamrow">
-                <label>Audio</label>
+                <label for="streamip_audio">Audio</label>
                 <input type="text" id="streamip_audio" value="239.0.1.65:11001">
                 <input type="button" id="streamstart_audio" value="Start">
                 <input type="button" id="streamstop_audio" value="Stop">
@@ -2233,14 +2245,14 @@ div#left-nav a.darkmode {
                 <span id="streamstatus_audio" class="streamstatus"></span>
             </div>
             <div class="streamrow">
-                <label>Debug</label>
+                <label for="streamip_debug">Debug</label>
                 <input type="text" id="streamip_debug" value="239.0.1.66:11002">
                 <input type="button" id="streamstart_debug" value="Start">
                 <input type="button" id="streamstop_debug" value="Stop">
                 <input type="button" id="streamopen_debug" value="Open in Player">
                 <span id="streamstatus_debug" class="streamstatus"></span>
             </div>
-            <p style="font-size: 0.9em; color: #666;">
+            <p class="pagenote">
                 Note: starting a Video stream automatically stops Debug.
             </p>
 
