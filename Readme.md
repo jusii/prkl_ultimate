@@ -1,381 +1,289 @@
-WELCOME TO PRKL_ULTIMATE (unofficial — based on Spiffy)
-=======================================================
-This is **prkl_ultimate**, an unofficial fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimate) — which is itself an unofficial fork of Gideon Zweijtzer's [1541ultimate v1.1.0](https://github.com/GideonZ/1541ultimate/commits/1.1.0).
+prkl_ultimate
+=============
 
-prkl preserves everything Spiffy added (Assembly64 multi-server config, the kickstart RAM-loader, custom branding, dual-joystick menu, hotkeys, flash-protection hardening) and layers a few focused Commodore 64 Ultimate behavior changes on top. The Spiffy material below is unchanged and still describes how those features work.
+Unofficial firmware for the Commodore 64 Ultimate. Also known as the "Prkl Patch". ⛧⚡
 
-The project is also known as the "Prkl Patch". ⛧⚡
+prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimate), which is a fork of Gideon Zweijtzer's [1541ultimate](https://github.com/GideonZ/1541ultimate). It is not made, tested or supported by Gideon, by the Spiffy crew, by the Assembly64 team or by the maker of the machine.
 
-> **Latest stable build: `1.1.0s2p7`.** Both a SoftPatch (RAM-loaded kickstart — reverts on power cycle, can't brick the device) and a FlashPatch (permanent kickburn) ship in the repo root and on [GitHub Releases](https://github.com/jusii/prkl_ultimate/releases). Gideon-backport work is staged and hardware-tested on the long-running [`experiment/gideon-backport`](https://github.com/jusii/prkl_ultimate/tree/experiment/gideon-backport) branch before being promoted here; `1.1.0s2p7` is the promotion of that line into stable.
+This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
----
-
-## What prkl changes about the Commodore 64 Ultimate
-
-### USB mouse and keyboard — vendored from gideon
-Through `1.1.0s2p6`, prkl shipped its own USB mouse rewrite (saturate-with-pending rate-limit plus a single Sensitivity enum knob). As of **`1.1.0s2p7`** that customization is dropped (commit `1e55a6bd Drop prkl USB mouse customizations`) in favor of vendoring gideon's USB HID subsystem wholesale from `gideon/master @ 58d0e55a` (10 files, +2541/−152 lines) — a substantially richer mouse + keyboard stack.
-
-#### New Joystick Settings items
-The following appear in the Joystick Settings menu (replacing the single Sensitivity item from s2p6 and earlier):
-
-| Item | Type | Range / Values | Default | Notes |
-|---|---|---|---|---|
-| **Mouse Mode** | enum | Cursor / Mouse / Mouse + Cursor / Mouse + Wheel | Mouse | Selects how USB mouse motion is presented to the C64. "Cursor" emits cursor-key events (useful for software that doesn't speak 1351). "Mouse" is classic 1351 quadrature. "Mouse + Wheel" adds Micromys-protocol wheel deltas on top. |
-| **Mouse Sensitivity** | integer | 1..16 | 8 | Cursor speed multiplier. Note: **completely different semantics from the pre-s2p7 enum knob.** Gideon's stack uses an integer scale; the old prkl enum (1/16..1.5x with fractional accumulator) is gone. |
-| **Mouse Acceleration** | enum | Off / Adaptive | Off | "Adaptive" speeds up the cursor under sustained fast motion, slows back down when motion gentles. |
-| **Menu Mouse Navigation** | enum | Disabled / Enabled | Enabled | Whether the USB mouse drives the device's *menu* (vs only being passed to the C64). |
-| **Mouse Wheel Sensitivity** | integer | 1..16 | 8 | Scroll factor for Micromys wheel events. |
-| **Mouse Wheel Direction** | enum | Normal / Reversed | Normal | Inverts wheel direction. |
-
-Plus four read-only info displays so you can see what's actually plugged in:
-
-- **USB Mouse** — connected mouse's USB descriptor name (e.g. "Logitech USB Receiver").
-- **USB Mouse HID Mode** — Boot Protocol or Report Protocol, whichever the driver negotiated.
-- **USB Keyboard** — same for the keyboard.
-- **USB Keyboard HID Mode** — Boot/Report indicator for the keyboard.
-
-The vendored files are do-not-modify-locally and will be re-vendored periodically from later gideon snapshots. Touchpoints between vendored code and prkl-local code go through weak `extern "C"` callbacks (`u64_get_usb_hid_config_value`, `u64_dispatch_usb_hid_status_refresh`) implemented in `u64_config.cc` and `userinterface.cc`.
-
-### Web UI additions
-Two new pages in the on-device web UI (browse to `http://<your-device>/`):
-
-- **C64 Screen** — pixel-accurate render of the C64 text screen ($0400 + $D800 + $D018) using the genuine Commodore character ROM, embedded in the page as base64. Single snapshot by default; **Refresh** for a fresh frame, **Play / Pause** for live polling at 4 Hz. Auto-detects:
-  - Charset 1 vs 2 (uppercase/graphics vs lowercase/uppercase) from `$D018` bit 1.
-  - C64 ROM vs U64 II menu font (when the device's own menu is on screen) via a multi-signal heuristic on row 24 (F-key footer), row 1 (banner text) and decoration density. Manual override buttons available.
-  Reads pause the 6510 briefly via DMA but don't disturb the active U64 menu (firmware patch — see below). Bitmap modes won't render correctly.
-- **Data Streams** — start/stop UDP video/audio/debug streams to a target IP, hits `/v1/streams/<kind>:start` and `:stop`. Defaults to multicast (`239.0.1.64-66`). Each row has an **Open in Player** button that generates a `.m3u` your default player opens; for video the URL uses the `u64://` scheme handled by the [vlc-u64stream](https://github.com/jusii/vlc-u64stream) plugin (drop the `.so` into `~/.local/share/vlc/plugins/` to install). Auto-detects multicast vs unicast in the IP field and emits the right player URL form (`u64://@<group>:port` for multicast, `u64://@:port` for unicast).
-
-#### Firmware fixes that the web UI depends on
-Three small patches in `software/io/network/data_streamer.cc` and `software/io/c64/c64_subsys.cc`:
-
-- `ipaddr_aton` is tried before `gethostbyname_r` for stream destinations — lwIP in this build doesn't fall back to `inet_aton` for literal IPs, so plain `192.168.x.y` would fail at the resolve step. Now literal IPs work.
-- ARP probing on stream-start uses one persistent UDP socket for all retries (was open/close per probe, which cancelled the pending UDP send and its triggered ARP request before lwIP could resolve). Total ARP budget bumped to ~2.5 s.
-- `dma_load_raw_buffer` skips `release_host()` when called for a *read* (rw=1). The original code unconditionally kicked the U64 menu off the C64 every time anything called `readmem`, dropping the user back to BASIC. Reads are now transparent to the menu; writes still take the full release path.
-
-#### Prebuilt binaries
-Prebuilt binaries are published as assets on [GitHub Releases](https://github.com/jusii/prkl_ultimate/releases) — they're build artifacts and aren't tracked in the source tree. Each release carries:
-
-- **`Prkl_SoftPatch_1.1.0s2pN.ue2`** — the kickstart RAM-loader. Drop into `/Temp/` on the device, run from the menu (or via [quickstart.sh](quickstart.sh)). No flash writes; power-cycle returns to whatever's flashed. Try this first.
-- **`Prkl_FlashPatch_1.1.0s2pN.ue2`** — the flashable companion, programs `ultimate.app` to flash via the kickburn flow. Permanent until next flash. **See [Flashing the FlashPatch — warning](#flashing-the-flashpatch--warning) below before running.**
-
-Each release's notes carry the per-build commit-level breakdown.
-
-#### Flashing the FlashPatch — warning
-Spiffy's general kickburn warning applies (see [Building / Other Make Targets](#other-make-targets) section below) but a few prkl-specific notes:
-
-- **The kickburn flow only rewrites `ultimate.app`.** It doesn't touch the FPGA bitstream or the `/Flash/` filesystem (HTML, ROMs, carts). So the worst case from a bad prkl ultimate.app is "the firmware doesn't boot" — which the device's recovery / FPGA-side fallback can usually recover from. JTAG-bricking is *very unlikely* unless something has gone catastrophically wrong with the FPGA bitstream itself.
-- **Kickburn does not prompt for "Erase Flash?"** That prompt only appears in full `update.ue2` runs that may shuffle FPGA/ROM partitions. If you see it, you're running the wrong binary.
-- **Kickburn does not bundle/install HTML.** `SRCS_HTML` is intentionally commented out in `target/u64ii/riscv/kickburn/Makefile`. After flashing, your `/Flash/html/index.html` stays whatever it was — typically whatever the last full `update.ue2` wrote. Use `upload-html.sh` to ship prkl's UI changes alongside.
-- **Test SoftPatch first.** Always run a fresh build as kickstart before committing to flash. If the kickstarted version misbehaves, just power-cycle.
-
-#### Updating the on-device HTML
-SoftPatch (kickstart) only loads `ultimate.app` into RAM and never touches the flash filesystem. **FlashPatch (kickburn) doesn't touch HTML either** — only the full `update.ue2` does (see the `target/u64ii/riscv/update/Makefile` `SRCS_HTML = index.html` line vs. kickstart/kickburn where it's commented out). So the web UI HTML stays as written by the last full `update.ue2`, plus any `upload-html.sh` overlays.
-
-To deploy `html/index.html` without re-flashing:
-
-    ./upload-html.sh <device-ip-or-hostname>
-
-(default host is `c64u`). The script FTPs the file to `/Flash/html/index.html`. Refresh the browser to see changes. The upload survives reboots, SoftPatches, and FlashPatches; a full `update.ue2` will overwrite it with whatever HTML is bundled in the update binary.
-
-### What changed in `1.1.0s2p7` (vs `1.1.0s2p6`)
-
-A condensed view of the user-visible differences from the previous stable release, grouped by category. The detailed per-area writeup is in the **Backported additions** section below.
-
-**Mouse — the only place where a *regression* is plausible**
-- **Sensitivity semantics are different.** s2p6 used a fractional enum (1/16..1.5x with a fractional-remainder accumulator); s2p7 uses an integer 1..16. A "1x" feel on s2p6 doesn't map to a specific integer here — re-pick by feel on first boot.
-- **The hard 7-bit ceiling protection is gone.** s2p6's saturate-with-pending rate-limit was engineered specifically to prevent the 1351's ±63 quadrature wrap on high-DPI flicks. Gideon's stack uses a different pacing model (per-poll integer scale + optional adaptive accel) without an explicit per-axis pending accumulator. **If reverse-motion glitches reappear on fast movement on extreme-DPI mice, this is the area to investigate.**
-- **Mouse wheel finally works** if your software/menu speaks the Micromys protocol — that capability was simply absent in s2p6.
-- **Connected device names visible.** The Joystick Settings menu shows the USB descriptor name of the connected mouse and keyboard plus their HID protocol mode (Boot vs Report). Useful for diagnosing why one mouse feels different from another.
-
-**New features gained vs s2p6**
-- **SID socket detection now recognizes SIDkick-pico and PDsid** in addition to ARMSID / FPGASID / SwinSID. Auto-detected at boot; chip type shown in SID Sockets Configuration. (Caveat: gideon's SIDkick config plumbing is still in progress upstream — detection works, not all SIDkick-specific config items are wired yet.)
-- **Hex / ASCII file viewer in the file browser.** New "Hex View" entry in the file context menu, two-pane `offset | hex | ASCII` display, F2/Home jumps to start, F8/End to end.
-
-**Reliability — FTP and telnet hardened**
-- Listener resilience under rapid reconnect churn (no more wedged ports under hammering).
-- Socket timeout and auth-handshake checks (long-idle sockets time out cleanly).
-- Network-outage `host->exists()` guards across the UI poll loops (UI doesn't hang during outages).
-- `destroy_connection` + FTPDaemonThread destructor + double-close guards on data connections.
-- Transfer-result tracking and read-error abort (partial transfers no longer claim success).
-
-**Bug fixes inherited from `gideon/master`**
-- **TOD clock no longer freezes** when the Ultimate app's freeze feature would otherwise interfere with CIA#1.
-- **Cartridge crash on firmware update fixed.**
-- **WiFi connection check restored** (had been accidentally removed in an earlier refactor).
-- **Overlay menu position fixed** on Mark 2 hardware (re-instates `U64==2` guards in `configure_hdmi_output`).
-- **SID player extra-loader fix** (installing extra player in scenarios where there's enough space after the load end address now succeeds).
-- `snprintf` symbol now provided by `small_printf` — no user-facing effect, but removes the newlib `kill`/`getpid` stub dependency at link time.
-
-**Dormant on Mark 2 hardware**
-- Network entries in the root file browser — code is in this build but inactive on Mark 2 until interface registration is wired up. Will surface on hardware where `NetworkInterface::getNumberOfInterfaces()` returns non-zero.
-
-**Unchanged from s2p6**
-- Web UI additions (C64 Screen, Data Streams pages).
-- Firmware fixes that the web UI depends on (`ipaddr_aton` fallback, persistent-socket ARP retry, `dma_load_raw_buffer` no-release-on-reads).
-- Spiffy material: kickstart RAM-loader, custom branding, Assembly64 multi-server config, hotkeys, flash protection.
-
-### Backported additions in `1.1.0s2p7` (vs `1.1.0s2p6`)
-
-In addition to the vendored gideon HID stack above, s2p7 backports a number of `gideon/master` commits. All preserve gideon authorship and a `(cherry picked from commit XXX)` footer via `git cherry-pick -x`.
-
-#### Hex / ASCII file viewer
-A 6-commit chain adding a hex viewer to the file-browser context menu. On any file, the right-arrow action menu now has a **Hex View** entry alongside the existing View/Edit actions. Opens a two-pane view with 16-byte rows showing `offset | hex bytes | ASCII`. **F2 / Home** jumps to start of file, **F8 / End** to end. Uses the same Editor inheritance hierarchy as the text viewer (`Editor` → `TextEditor` / `HexEditor`) so memory overhead is modest. Includes a PC-host build target for testing.
-
-#### SID socket detection — PDsid and SIDkick-pico
-A 3-commit chain extending the existing SID socket type detection (which already recognised ARMSID, FPGASID, SwinSID) to also identify **PDsid** and **SIDkick-pico** chips. Both are popular SID-replacement chips for repairing/upgrading dead-SID C64s. At boot the firmware probes each SID socket for the chip's response signature; the detected type is displayed in SID Sockets Configuration and used to enable/disable the right per-chip config sub-menu. **Caveat:** gideon's own commit titles hint that SIDkick config plumbing is still in progress upstream — detection should work but not all SIDkick-specific config items are fully wired yet. (Author note: the user just acquired a SIDkick, so this'll get real-world testing soon.)
-
-#### Hardened FTP and telnet
-Eight coordinated commits across two gideon upstream PRs (`fix/network-outage` and `fix/ftp-passive-lifetime`):
-
-- **Listener resilience** — telnet and FTP control listeners no longer get wedged under rapid reconnect churn.
-- **Socket timeout + auth checks** — long-idle sockets time out cleanly; auth handshakes fail safely.
-- **Network/stream refactor** — `host->exists()` guards added across UI poll loops (`run_remote`, `popup`, `string_box`, `run_editor`, `choice`) so a network-outage doesn't hang the UI thread.
-- **FTPDaemonThread destructor + `destroy_connection`** — proper cleanup on thread shutdown.
-- **Double-close guards on data connections** — fix for the classic FTP-bug-bear of closing a socket twice and corrupting an unrelated session.
-- **Transfer-result tracking + read-error abort** — partial transfers no longer claim success; read errors abort cleanly instead of looping.
-
-Net effect: the device's FTP and telnet servers can be hammered without going unresponsive. Pre-existing operational note about "FTP storm during deploy" stalling the device — s2p7 fixes the symptoms even if the underlying connection-pool sizing is unchanged.
-
-#### Overlay menu position fix on Mark 2 hardware
-Re-instates the `#if U64 == 2` preprocessor guards around the HDMI overlay register writes in `U64Config::configure_hdmi_output()`. Gideon had commented them out during development. With the guards back in place, the overlay (the bar that pops over the C64 screen when the menu is opened mid-game) positions correctly on Mark 2 hardware.
-
-#### `snprintf` via `small_printf`
-Refactors the internal printf helper (`_my_vprintf` → `_my_vnprintf` with a `maxlen` bound), adds proper bounds-checking, and exposes a `snprintf` symbol. Side effect: removes the firmware's dependency on newlib `kill`/`getpid` stubs at link time. Internal cleanup with no UI-visible effect.
-
-#### TOD clock no longer freezes (Bart van Leeuwen)
-Cherry-picked from gideon `ebde0a55` (author: Bart van Leeuwen): stops the Ultimate app's freeze feature from holding CIA#1's Time-Of-Day clock. Previously a freeze-then-unfreeze cycle could leave the TOD clock stuck, manifesting as broken software that relies on the TOD interrupt.
-
-#### Cartridge crash on update fixed
-Cherry-picked from gideon `f681ef5a` (GideonZ): repairs the crash that could occur when a firmware update happened while a cartridge image was loaded.
-
-#### WiFi connection check restored
-Cherry-picked from gideon `f2f9d6fd` (GideonZ): restores a WiFi connection-status check that had been accidentally removed in an earlier refactor.
-
-#### SID player extra-loader fix (WilfredC64)
-Cherry-picked from gideon `f0c51d11` (WilfredC64): fixes installing the extra player in scenarios where there's enough space after the load end address but the previous logic miscalculated and refused.
-
-#### *(Latent)* Network entries in root file browser
-Uncomments a `BrowsableNetwork` loop in `browsable_root.h` that should add per-interface entries (Ethernet, WiFi) at the file-browser root alongside SD/Flash/Temp. Also adds an `EVENT_RESCAN` trigger when an AP scan returns zero results. **Dormant on Mark 2 hardware** — `NetworkInterface::getNumberOfInterfaces()` returns 0 in our current build, so the loop appends nothing. Will surface on hardware variants where the interface registration is wired up. Filed as a future investigation item rather than a working feature in this release.
-
-See [the per-release notes on GitHub](https://github.com/jusii/prkl_ultimate/releases) for the exact commit-level breakdown of each release.
+Current version: **`1.2.1s2p10`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `10`.
 
 ---
 
-## License
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE.txt).
+## What you get
 
-Copyright © Gideon Zweijtzer, SpiffyCrew et al. See [AUTHORS](AUTHORS.txt).
+prkl 1.2.1 is the official 1.2.1 firmware with the changes below. Everything else behaves as the official firmware does: the menus, the machine code monitor, the hex viewer, the USB keyboard and mouse support, the REST API.
 
-<i>(To avoid confusion: Gideon is the main author of the original "upstream" project/source tree, but is not involved in this specific "patch".)</i>
+It is installed as a small patch on top of an official 1.2.1 installation. It does not replace the FPGA core or the Wi-Fi module firmware.
 
----
+### From Spiffy
 
-## Notes on Licensing
-On social media we've seen some project-related discussions about the license, potential relicensing, and whether installing modified firmware could or should be prevented.
-We'd like to clarify a few points:
+- **SoftPatch and FlashPatch loaders** ("kickstart" and "kickburn"). The SoftPatch starts the firmware from RAM and writes nothing.
+- **Hotkeys in every menu**: C=+X reset, C=+Z reboot, C=+B power cycle, C=+O power off. C=+J (swap joysticks), C=+L (log) and HOME / C=+HOME (go to / set the home directory) work in the main menu too.
+- **A list of search services** instead of one fixed server, with an optional `server.json`. See [Search services](#search-services).
+- **Custom branding** from an optional `branding.json`. See [Branding](#branding).
+- **Trademarks removed** from the texts on screen. See [Branding](#branding).
+- **Menu control with a joystick in either port.**
+- **Smart mount**: the second time you open the same folder, "Mount Disk" is the first choice for a disk image, before "Run Disk".
+- **Right arrow** opens a settings item. Long file extensions are kept when a name is shortened. Choice boxes take the same keys and joystick moves as the menus.
+- **"C64U Model" can be changed** (Starlight, Founders, ...), which selects the light pattern at start.
+- **More flash protection**: the code that unlocks the protected flash areas is not in the firmware at all.
+- Memory leak fixes, a heap display for developers, a licence page on the device.
 
-### It's GPL
-* The original project has been released under the open-source license [GPLv3 by its original creator](LICENSE.txt) (at least since 2011).
-* Over the years, [dozens](AUTHORS.txt) of people have contributed. _(The vast majority of the work, of course, was done by Gideon, who deserves almost all the praise for his excellent work and long-term commitment!)_
-* The GPL does not distinguish between large and small contributions, nor does it depend on who owns or maintains a repository or who initiated a project.
-Every developer owns the copyright for their contributions. Even if it's just a single line of code - you own the copyright for your work.
-Relicensing a GPLed project thus requires the explicit permission of *every single* contributor.
-Otherwise, the contributions of non-consenting contributors would need to be removed. Neither of these options is practical for an open-source project that has existed for many years - and accepted contributions.
-* Even if a project fork was successfully relicensed as closed-source, that would cut it off from any further contributions from the original GPL-licensed project.
-What you clearly cannot do, of course, is run an open-source GPL-licensed project as a front end - and then quietly move community contributions from the GPL project into a closed-source back end fork.
-* The GPL requires any derivative work to be released under the same license. So, no matter how much a project fork is changed or how much bling is added, it remains under the GPL.
+### From prkl
 
-This entire discussion, however, is a storm in a teacup, since the fork in question is in fact published (see [3.14](https://github.com/GideonZ/1541ultimate/commits/v3.14) and [1.1.0](https://github.com/GideonZ/1541ultimate/commits/1.1.0)) including the GPLv3 license attribution - as it needed to.
+- **Web page additions**: a **C64 Screen** page (the text screen of the C64 or the Ultimate menu, as a snapshot or live at 4 frames a second, with PNG download) and a **Data Streams** page (start and stop the video, audio and debug streams, and open them in a player). See [Web page](#web-page).
+- **Data streams to a plain IP address** work, and a stream to a host that was briefly unreachable recovers.
+- **"PRKL ADDITIONS"** page in the main menu, and hotkey labels in the banner. The labels can be switched off: User Interface, "Prkl Banner Hotkeys".
+- A build switch for the product names. See [Branding](#branding).
 
-* By the way, if you’re still unsure about the versions, you can compare the Git commit IDs of the referenced source trees with the "Git hash" shown under "System Information" (when running the official firmware 3.14 or 1.1.0) to confirm that they match the exact source trees used to build those firmware images.
+### New in the 1.2.1 line
 
-* You can also check their Git history to verify that they are forks of the original open-source project and still include community contributions from many [AUTHORS](AUTHORS.txt).
+- The base is official 1.2.1, so everything Commodore and Gideon added between 1.1.0 and 1.2.1 is there.
+- The FlashPatch reads the FPGA type before it writes and picks the address that belongs to it. On an FPGA it does not know it writes nothing.
+- Every patch is built in two forms, `.ue2` and `.cfw`. See [Files](#files).
+- The search list is written anew on the 1.2.1 search code and keeps its connection fixes. A server can be given by IP address. Each service keeps its own search form.
+- Fixed: the "WASD Port 1/2" modes of the Joystick Swapper never switched on. C=+J now keeps the WASD mode.
+- Fixed: an oversized `branding.json` could write outside its tables.
+- Fixed: C=+L in the main menu wrote through a null pointer.
+- Fixed: the C64 Screen page drew the BASIC start screen with the menu font. It now also shows the border and background colours.
+- `/v1/info` reports the product as "C64 Ultimate" whatever the branding, because tools on the network look for that name.
 
-So, it's GPLv3. Just glad we could clarify this. 😊
+### Dropped, and why
 
-### GPLv3 & The Right to Tinker
-The (original) project is licensed under GPLv3 - not GPLv2. That may seem like a minor detail. It is not. GPLv3 explicitly added the "_right to tinker_", which GPLv2 lacked.
+- **prkl's own USB mouse code** (auto scaling, divisor, sensitivity): gone since `1.1.0s2p7`. The official firmware now has Gideon's USB HID support with its own mouse settings under "Joystick & Controllers".
+- **All the backports from Gideon's repository** that the 1.1.0 line carried (hex viewer, PDsid and SIDkick-pico detection, FTP and telnet fixes, and so on): they are part of 1.2.1 itself.
+- **Spiffy's time zone corrections**: 1.2.1 has a newer time zone table. Replacing its rows would change what a stored setting means.
+- **Spiffy's restyled full updater**: prkl does not ship a full updater. See [Files](#files).
+- **Three of Spiffy's leak fixes**: 1.2.1 frees those lists itself.
 
-You can check the details in the [LICENSE](LICENSE.txt), or, read the GNU project's [GPLv3 guide](https://www.gnu.org/licenses/quick-guide-gplv3):
+### Differences from official 1.2.1 you may notice
 
-> Some companies have created various different kinds of devices that run GPLed software, and then rigged the hardware so that they can change the software that's running, but you cannot.
-> 
-> Protecting Your Right to Tinker
-> 
-> Tivoization is a dangerous attempt to curtail users' freedom: the right to modify your software will become meaningless if none of your computers let you do it.
-> GPLv3 stops tivoization by requiring the distributor to provide you with whatever information or data is necessary to install modified software on the device.
-> This may be as simple as a set of instructions, or it may include special data such as cryptographic keys or information about how to bypass an integrity check in the hardware.
-> It will depend on how the hardware was designed - but no matter what information you need, you must be able to get it.
-
-So, tinkering with a hardware device shipped with firmware based on a GPLv3 sources is legal - and is, in fact, one of the key rights GPLv3 was designed to protect.
-That is good news. If you bought a device running GPLv3-based firmware, you can request the vendor to release the source code and allow you to build and install modified firmware (which has worked just fine for us, so we’re good... so far! 😄).
-And you have this right - even if a vendor failed to notify you about your rights, as required by the GPL (license information must be embedded in or provided with every shipped unit and software/firmware release).
-
-Again, glad we could clarify this.
-
-### However...
-You have the right to tinker, but you also take responsiblity once you modify a device's firmware.
-If you break or brick something, don't blame the hardware vendor - nor us, nor anyone else...
+- **C=+O is Power Off**, as in Spiffy's firmware. Official 1.2.1 uses C=+O in the file browser for the machine code monitor. In prkl the monitor is opened from the action menu (F1 in the file browser). This choice is not final.
+- Network interfaces are not listed in the file browser. Official 1.2.1 does not list them either; prkl 1.1.0 did. Also not final.
+- The search opens with a box to pick the service, because there are two by default.
 
 ---
 
-## Trademarks
-The original sources in the _branded fork_ contained certain trademarks and logos.
-To avoid potential conflicts, we have removed such trademark references from the source tree, except where fair use applies (when no endorsement is implied, e.g. referring to a specific printer model type).
+## Files
+
+| File | What it does |
+|---|---|
+| `Prkl_SoftPatch_<version>.ue2` / `.cfw` | Starts prkl from RAM. Nothing is written. A power cycle brings back what is in flash. |
+| `Prkl_FlashPatch_<version>.ue2` / `.cfw` | Writes prkl into flash, in place of the firmware application. The FPGA core, the Wi-Fi module firmware, the ROMs, your settings and the files in `/Flash` are not touched. |
+
+`.ue2` and `.cfw` hold the same program. A `.cfw` has an extra header with the product name; machines that only accept `.cfw` need that form.
+
+Both patches check the machine before they do anything and stop if it does not match:
+
+- FPGA core version 126 (hex `26`), the one official 1.2.1 installs
+- Wi-Fi module firmware 1.14, likewise
+- a checksum over the firmware inside the patch
+
+So the machine must already run **official 1.2.1**. Update it with the official updater first if it does not.
+
+What has been tested:
+
+| Machine | SoftPatch | FlashPatch |
+|---|---|---|
+| Commodore 64 Ultimate, FPGA XC7A50T | `.ue2` and `.cfw` tested | `.ue2` tested, `.cfw` not run |
+| Machines with the larger FPGA XC7A100T | **untested** | **untested** |
+
+Nobody has run prkl on an XC7A100T machine: we do not have one. The FlashPatch has the write address for it from the official updater's source, and that is all that can be said.
+
+prkl has no full updater for release. The build can make one (`INTERNAL_Prkl_FullUpdate_*`); it also rewrites the FPGA core, the Wi-Fi module and the ROMs, and it is a development tool only.
+
+Release files are not kept in the repository. When a version is released they are on the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
 
 ---
 
-## Custom Branding
-We added customizable branding through a separate JSON configuration file.
-Separate branding files are a common approach in commercially distributed open-source projects (Linux distros, etc.).
-They allow binaries to be built and shipped while keeping protected trademarks separate - outside the GPL-licensed source tree and outside the executables.
+## Installing
 
-You can adjust the title screen - including the logo and colors - to your liking.
-If you're using this purely for personal, non-distributed home use, you could theoretically modify the names and logo to restore the exact original appearance. Theoretically.
+**You do this at your own risk.** A firmware that does not start after a FlashPatch can leave you with a machine that needs a JTAG programmer to recover.
 
-Here is an example [branding.json](config/branding.json) file. Adjust it to your needs and store it
-in the internal flash of your device, at
+1. Make sure the machine runs official 1.2.1.
+2. Copy `Prkl_SoftPatch_<version>.ue2` to the machine: a USB stick, the SD card, or FTP to `/Temp`.
+3. Select the file in the file browser and choose "Run Update". The loader shows the checks and asks "Kickstart ...?". Answer Yes.
+4. Try it. The title bar and System Information show the prkl version. If anything is wrong, switch the power off and on: the machine is back on what it had.
+5. When you are satisfied, run `Prkl_FlashPatch_<version>.ue2` the same way. It says "Programming FLASH!" and asks "Program ...?". Do not cut the power while it writes. It restarts by itself.
 
-     /flash/config/branding.json
+Start the patch from the machine's own screen or keyboard. The question has to be answered there.
 
-The `logo/color` array specifies two colors for the two top stripes on the main screen.
-Color values correspond to the C64 color palette.
+A later prkl version is installed the same way, over the old one.
+
+## Going back to the official firmware
+
+Run the official updater for your firmware version (`update_1.2.1.ue2` or `.cfw`) like any update. It rewrites the firmware application, so prkl is gone afterwards. It also puts the official web page back.
+
+**This has not been tested yet from prkl 1.2.1.** Keep the official update file at hand before you flash.
+
+A SoftPatch needs no way back: power off, power on.
 
 ---
 
-## Assembly64 Configuration
-The configuration for Assembly64 servers is fully customizable.
-You can configure as many servers as you like - even run your own Assembly server at home to access files on your PC from your Ultimate.
+## Web page
 
-Create the following file:
+The web page is a file in the machine's flash (`/Flash/html/index.html`). Neither patch writes it, so after installing prkl you still see the official page, without the C64 Screen and Data Streams pages.
 
-    /flash/config/server.json
+To install prkl's page, with FTP enabled on the machine:
 
-This file defines your Assembly servers. It is a simple JSON file (ASCII text).
+    ./upload-html.sh <address of the machine>
 
-This example configures only "Assembly64" and shows all available options:
+or copy `html/index.html` to `/Flash/html/index.html` yourself. Keep a copy of the old file if you want it back; the official updater also restores it.
+
+Notes:
+
+- The C64 Screen page shows text screens only. Bitmap graphics, sprites and custom character sets are not drawn. The Ultimate menu is shown without its colours.
+- Reading the screen stops the C64 for a moment each time. A program with tight timing can glitch while the page is on "Play".
+- The video stream has its own packet format. A normal player cannot show it. [vlc-u64stream](https://github.com/jusii/vlc-u64stream) is a VLC plugin for it; the "Open in Player" buttons hand VLC a playlist.
+- The page loads its script libraries from the internet (jsDelivr), as the official page does.
+
+---
+
+## Search services
+
+The file search ("Internet File Search" in the main menu, F6 in the file browser) asks which service to use. Without a configuration file there are two:
+
+| Name | Server | Client id |
+|---|---|---|
+| Assembly 64 | `hackerswithstyle.se` | `Spiffy` |
+| Commercial Server | `commoserve.files.commodore.net` | `Commodore` |
+
+"Commercial Server" is the service the official firmware uses. Both servers only answer client ids they know.
+
+To set your own list, put a file at
+
+    /Flash/config/server.json
+
+for example:
 
 ```
 {
     "assembly64": [
-        {
-         "name":         "Assembly64",
-         "host":         "hackerswithstyle.se",
-         "port":         80,
-         "client-id":    "Spiffy",
-         "url-search":   "/leet/search/aql/0/100?query=",
-         "url-patterns": "/leet/search/aql/presets",
-         "url-entries":  "/leet/search/entries",
-         "url-download": "/leet/search/bin"
-        }
+        { "name": "Assembly 64",       "host": "hackerswithstyle.se",            "client-id": "Spiffy" },
+        { "name": "Commercial Server", "host": "commoserve.files.commodore.net", "client-id": "Commodore" },
+        { "name": "My Home Server",    "host": "192.168.1.64", "port": 8000 }
     ]
 }
 ```
 
-Adapt the following example file to your needs and store it on your Ultimate: [server.json](config/server.json).
+The file replaces the built-in list. Fields of an entry:
 
-Note: We also removed the hardware vendor's proprietary server from the source tree. If you bought the commercial variant of the Ultimate (those with white PCBs, shipped in beautiful boxes with manuals, stickers, and everything), you likely have the vendor's permission to download from their site. In that case, you can restore their "Commercial" server address in the configuration file.
+| Field | Needed | Default |
+|---|---|---|
+| `name` | yes | |
+| `host` | yes | A host name or an IP address |
+| `port` | no | 80 |
+| `client-id` | no | `Spiffy` |
+| `url-search` | no | `/leet/search/aql?query=` |
+| `url-patterns` | no | `/leet/search/aql/presets` |
+| `url-entries` | no | `/leet/search/entries` |
+| `url-download` | no | `/leet/search/bin` |
 
-### Home Assembly
-If you want to run a tiny "Home Assembly" server in your local network, take a look at this simple solution.
-It's also useful for testing...
+Rules:
 
-[Spiffy's (Ultimate) Home Assembly 64](https://github.com/spiffycrew/Spiffy_Home_Assembly_64)
+- At most 8 entries are used, and the file may be at most 4096 bytes.
+- An entry with a missing or empty name or host, a text longer than 96 characters, a path that does not start with `/`, or a port that is not a number from 1 to 65535 is skipped. The other entries still load.
+- If the file cannot be read as JSON, or no entry is usable, the built-in list is used.
+- The file is read once, the first time the search is opened. Restart the machine after changing it.
+- It is not read in safe mode.
+- An answer from a server may be at most 16 KB. A server that sends more matches than that at once fails with "Connection FAILED".
+
+A sample is in [config/server.json](config/server.json).
+
+For a server of your own, see [Spiffy's Home Assembly 64](https://github.com/spiffycrew/Spiffy_Home_Assembly_64). It lets the machine reach files on your own computer.
+
+---
+
+## Branding
+
+The source tree holds two sets of product names, chosen when the firmware is built:
+
+| | Default build | `BRANDING=1` |
+|---|---|---|
+| Title | SIXTY FOUR / ULTIMATE | COMMODORE 64 / ULTIMATE, with the logo |
+| Product name (telnet, FTP, loader) | 64 Ultimate | C64 Ultimate |
+| Default host name | 64-Ultimate | C64-Ultimate |
+| Colour scheme names | Retro 64 Blue, Retro 1 to 3, Retro 128 Gray | Commodore Blue, Commodore 1 to 3, C128 Style |
+| Search | Internet File Search, "Commercial Server" | CommoServe File Search, "CommoServe" |
+
+The release files are the default build. Some names are the same in both: the "C64U" abbreviations in the settings, the board revision names, and the product name in `/v1/info` and in the header of update files ("C64 Ultimate"), which other software depends on.
+
+Independent of the build, you can set your own title and colours with a file at
+
+    /Flash/config/branding.json
+
+A sample is in [config/branding.json](config/branding.json). It can hold:
+
+- `logo.title`: up to 2 lines of title text
+- `logo.color`: up to 2 colours for the two title stripes
+- `color-schemes`: up to 6 schemes, each with `name`, `border`, `background`, `foreground`, `selected`, `selected_bg`, `selected_rev`
+
+Colours are C64 colour numbers, 0 to 15. Entries beyond these counts are ignored. The file may be at most 4096 bytes. It is read when the firmware starts and is not read in safe mode. Delete the file to get the built-in look back.
+
+Why it exists, in Spiffy's words: separate branding files are a common way to ship open-source builds while keeping protected trademarks out of the source tree and out of the binaries.
+
+---
 
 ## Hotkeys
-We’ve added a number of hotkeys to make certain operations more accessible.
 
-*Indeed, we were a bit surprised that the hotkeys received so much attention. The related changes only affect a couple of lines of code - it was really minor work. Sometimes it's the small things that matter...* 😊
+They work while the menu is open.
 
-### Fixed/Improved Hotkeys
-* **C= J**: swap joystick (now also works in the main menu, not just in the file browser)
-* **C= HOME** / **HOME**: set home directory / go to home directory (was broken in the commercial fork)
-* **C= L**: show developer log (now also works in the main menu, not just in the file browser)
+| Key | Action |
+|---|---|
+| C=+X | Reset the C64 |
+| C=+Z | Reboot |
+| C=+B | Power cycle |
+| C=+O | Power off |
+| C=+J | Swap joystick ports |
+| C=+L | Show the log |
+| HOME | Go to the home directory |
+| C=+HOME | Set the current directory as home |
 
-### New Hotkeys
-* **C= X**: Reset
-* **C= Z**: Reboot
-* **C= B**: Power-Cycle
-* **C= O**: Power OFF
+On a USB keyboard, Ctrl stands in for C=.
 
-All hotkeys work only when the menu is active (after pressing C= RESTORE).
+---
 
 ## Building
-See details in Gideon's original project [README](README.txt) for basics.
 
-We added a new make target:
+You need Docker. The build runs in Gideon's toolchain image `ghcr.io/gideonz/riscv`.
 
-    make kickstart
+    ./build.sh kickstart      # SoftPatch
+    ./build.sh kickburn       # FlashPatch
+    ./build.sh spiffy         # both
 
-This builds a small "kickstart" utility - sometimes also referred to as a "soft patch"... 😆
-Its build only requires the rv32 cross-compiler, but not the ESP toolchain etc.
-It directly loads and executes the firmware in RAM - and doesn't require any additional hardware. No JTAG (or strings) attached.
-It does not touch your flash (original firmware+FPGA), nor does it touch the ESP32 (Wi-Fi & power-controller).
+The results are `Prkl_SoftPatch_<version>.ue2/.cfw` and `Prkl_FlashPatch_<version>.ue2/.cfw` in the repository root. The version comes from `software/application/versions.h`.
 
-### Kickstart
-Build, then copy the ```kickstart.ue2``` to the machine, and execute it.
+- `./build.sh spiffy BRANDING=1` builds with the Commodore names. Remove the `output` and `result` folders of the targets first: object files do not notice the switch.
+- A patch must be rebuilt whenever the firmware changes. It carries a checksum of the firmware and refuses to start one that does not match.
+- `make u64ii COMMERCIAL=0` builds Gideon's stock flavour from the same tree.
 
-Kickstart requires matching FPGA and ESP32 firmware to already be present on your board - and it verifies this.
-If they do not match, you need to use the normal updater, an official updater, or one from Gideon’s project to install the correct versions.
+For everything else about the source tree see Gideon's [README](README.txt).
 
-### Quickstart
-* Nifty's tip #1: Use FTP to transfer the kickstarter remotely (e.g., to /Temp).
-* Nifty's tip #2: Enable the FAST_LAUNCH switch in the kickstart makefile during development to disable the confirmation dialog.
-* Nifty's tip #3: Once confirmation is disabled, you can also launch the kickstarter remotely via Telnet.
-* Nifty's tip #4: Use a shell script automating everything. You can then build-run-repeat in seconds - until you mess up and have to power-cycle manually to recover. See [quickstart.sh](quickstart.sh). Just set the target's IP address. Remember to enable Telnet and FTP on your Ultimate.
+Spiffy's tips for development still hold: copy the SoftPatch to `/Temp` over FTP, and see [quickstart.sh](quickstart.sh) for a build-upload-run script. Two cautions for 1.2.1. With "Temp Subfolders" on, `/Temp` can hold a `cache` folder that sorts before your file, so a script that blindly picks the first entry starts the wrong thing. And never automate the start of a FlashPatch.
 
-### Other Make Targets
-There are a few more new make targets, i.e.
+---
 
-    make kickburn
+## License
 
-This is very similar to "kickstart", but programs flash instead (also known as a "flash patch" 😉). Please be careful! If the firmware you're flashing doesn't work properly, you may end up with a bricked device - and you'll need the right JTAG programmer and cable to recover.
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE.txt).
 
-## Shout-out
-The Assembly64 team is not involved with this project.
-However, if you find Assembly64 useful, please support the guys who maintain the server and provide the storage and bandwidth - to keep their bitstream wiggling and your joysticks waggling.
+Copyright © Gideon Zweijtzer, SpiffyCrew et al. See [AUTHORS](AUTHORS.txt).
 
-[assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se)
+Gideon is the main author of the original project. He is not involved in this patch.
 
-They also offer Assembly64/Ultimate remote management software for your PC or Mac - which *even runs with stock firmware*! 😃
+GPLv3 gives you the right to run modified firmware on a device that ships with GPLv3 software. It also means that what you do to your machine is your responsibility. The Spiffy crew wrote about this at length; their notes on licensing and their FAQ are in the [Spiffy_Ultimate Readme](https://github.com/spiffycrew/Spiffy_Ultimate).
 
-## FAQ
+## Trademarks
 
-### Q: Can any of the changes here be integrated into another project, official firmware etc?
+The source tree of the product firmware contained trademarks and logos. Spiffy removed them from the texts the default build shows, except where naming a thing is fair use (a printer model, for example). In prkl 1.2.1 the same texts sit behind the `BRANDING` build switch, which is off by default. "Commodore" and the Commodore logo are trademarks of their owner. This project is not affiliated with or endorsed by them.
 
-A1: Absolutely! All our modifications are released under the GPLv3.
-Any project with a matching license is welcome to grab what they like.
+## Credits
 
-A2: There are, however, several features and changes that the other "official" projects may not want.
-And that's okay and totally understandable.
-So don't expect that certain features added here will soon be integrated elsewhere. They have other commitments and priorities to consider.
+- **Gideon Zweijtzer** wrote the Ultimate firmware and has maintained it for many years. Nearly all of what runs on your machine is his work.
+- **The Spiffy crew** (Nifty!, Snazzy) made the patch loaders, the hotkeys, the search list, the branding file and much more. prkl exists because their fork did.
+- **Everyone in [AUTHORS](AUTHORS.txt)** who contributed to the original project, and the authors of the fixes that reached prkl 1.1.0 as backports and are now part of the base: Christian Gleissner, Bart van Leeuwen, WilfredC64.
+- **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
-### Q: Would you agree to relicense your changes for a closed-source fork?
-
-A: No! 😂
-
-### Q: Is building my own firmware and tinkering with the device safe?
-
-A1: You're on your own. If you're not sure whether you should mess with it, then you probably shouldn't.
-
-A2: With the "kickstarter", running your own firmware is much safer than using a firmware updater, as it doesn't even touch the flash. If you mess up, just power-cycle the system to restore the original state.
-The "critical" areas of the flash containing the firmware and FPGA are locked. We actually improved safety by completely removing the code to unlock the flash from the firmware (it was unnecessarily present in the original). Even if a kickstarted firmware image behaved unexpectedly or crashed, the code required to modify the critical areas of the flash memory is not even present at all (it's now only part of the firmware update utility).
-
-### Q: I have an idea or patch. Can you add this?
-
-A: Probably not. We do not plan to maintain this as a "competing fork" or accept pull requests.
-We simply added features we personally wanted (and apparently a few others like too :) ).
-We released the modified sources as the GPL requires - and as it may help others. If we broke anything with our changes, we will certainly look into it.
-We may stumble across something else along the way. But for the moment, we are quite happy with this spiffy retro system.
-And we may be swapping the keyboard for a joystick for a while. (Or for a mouse!? 😃)<br>
-
-## Finally...
-We'd like to emphasize that Gideon has done excellent work on this project, and his long-term commitment to maintaining it is remarkable. We know from our own experience how exhausting the maintenance of open-source projects can be (lots of requests, demands, and bug reports from random users).
-
-We also know from our (professional) experience that having a good product alone isn't enough. The hardware vendor has done an amazing job here with producing complete units, with beautiful boxes, manuals and everything - and reconnecting with the original spirit.
-
-However, it seems to us that the concept to fork the sources wasn't completely thought through. A fork doesn't change the license, and changing the license would be a bad idea in this case anyway (as the fork would be cut off from contributions from the main GPL-licensed repository). Technically, the fork wasn't really necessary (yes, there are some differences in the hardware (and some GUI differences) compared to Gideon’s original U64EII, but these are marginal compared to the differences in his other hardware variants). All the fork really did was increase the workload, as now two separate source trees need to be maintained. And now there is no easy way for community contributions that are specific to the "branded" variant (and you'll notice that many of our fixes are indeed specific to that variant). So, it seems to us that it would be sensible to revisit the source and fork concept - especially considering that a large number of these devices have been shipped (and the community isn't made up of just gamers - but also of people who love to create and tinker... 😉).
-
-*Dear Ulti-Mates,*<br>
-🕹️⌨️ 📺<br>
-*Stay spiffy!*
+Stay spiffy!
