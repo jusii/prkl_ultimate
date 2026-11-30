@@ -61,7 +61,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 ### Differences from official 1.2.1 you may notice
 
 - **Power Off is C=+K**, not C=+O as in Spiffy's firmware and prkl 1.1.0. C=+O opens the machine code monitor from the file browser, as in the official firmware.
-- Network interfaces are not listed in the file browser. Official 1.2.1 does not list them either; prkl 1.1.0 did. Also not final.
+- Some things Gideon's code has and the official 1.2.1 build leaves out are switched on: the network interfaces are listed in the file browser (as in prkl 1.1.0), the Wi-Fi access point list scans again when it is empty, Wi-Fi comes up at start when the module is already connected, and the modem offers the "Turbo232" hardware mode.
 - The search opens with a box to pick the service, because there are two by default.
 
 ---

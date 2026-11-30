@@ -108,13 +108,9 @@ void NetworkLWIP_WiFi :: getDisplayString(int index, char *buffer, int width)
 
 void NetworkLWIP_WiFi :: getSubItems(Browsable *parent, IndexedList<Browsable *> &list, int &error)
 {
-#if COMMERCIAL
-    wifi.getAccessPointItems(parent, list);
-#else
     if (wifi.getAccessPointItems(parent, list) == 0) {
         wifi.sendEvent(EVENT_RESCAN);
     }
-#endif
     error = 0;
 }
 
@@ -301,9 +297,7 @@ void NetworkLWIP_WiFi :: cfg_show_aps(UserInterface *intf, ConfigItem *it)
     wifi.sendEvent(EVENT_RESCAN);
     BrowsableWifiAPList *broot = new BrowsableWifiAPList(); // new root!
     TreeBrowser *tb = new TreeBrowser(intf, broot);
-#ifndef COMMERCIAL
     tb->has_border = true;
-#endif
     tb->allow_exit = true;
     tb->has_path = false;
     tb->init();
