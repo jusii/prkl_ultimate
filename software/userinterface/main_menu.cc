@@ -318,7 +318,7 @@ SubsysResultCode_e MainMenu :: S_licenses(Action *act, void *context)
 }
 
 static const char prkl_about_text[] =
-    "USB Mouse:     Joystick Settings\n"
+    "USB Mouse:     Joystick & Controllers\n"
     "Banner toggle: User Interface\n"
     "Web UI extras: open the device's IP\n"
     "               in a browser\n"
