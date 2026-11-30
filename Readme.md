@@ -7,7 +7,7 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p11`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `11`.
+Current version: **`1.2.1s2p12`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `12`.
 
 ---
 
