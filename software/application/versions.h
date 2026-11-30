@@ -42,7 +42,7 @@
 #define RELEASE_TYPE_ALPHA  2
 
 #if COMMERCIAL
-#define APPL_VERSION_NUMBER "1.2.1s2p14"
+#define APPL_VERSION_NUMBER "1.2.1s2p15"
 #else
 #define APPL_VERSION_NUMBER "3.15"
 #endif
