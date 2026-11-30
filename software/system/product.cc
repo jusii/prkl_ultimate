@@ -147,6 +147,12 @@ const char *getProductUpdateName() {
     return getProductString();
 }
 
+// The product name reported by the REST API (/v1/info). Tools on the network
+// recognise the unit by it, so it does not follow the branding switch.
+const char *getProductApiName() {
+    return getProductUpdateName();
+}
+
 const char *getProductFamily() {
     uint8_t product = getProductId();
     if (product >= sizeof(product_families) / sizeof(char *))

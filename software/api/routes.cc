@@ -203,7 +203,7 @@ API_CALL(GET, info, none, NULL, ARRAY( { }))
 #endif
     const char *hostname = networkConfig.cfg->get_string(CFG_NETWORK_HOSTNAME);
 
-    resp->json->add("product", getProductString())
+    resp->json->add("product", getProductApiName())
         ->add("firmware_version", APPL_VERSION_ASCII)
         ->add("git_commit_hash", APP_VERSION_HASH)
         ->add("fpga_version", fpga_version)
