@@ -526,8 +526,9 @@ int AssemblyInGui :: load_custom_servers(void)
             JSON_Object *entry = (JSON_Object *)e;
             int port = ASSEMBLY_DEFAULT_PORT;
             JSON *p = entry->get("port");
-            if (p && (p->type() == eInteger)) {
-                port = ((JSON_Integer *)p)->get_value();
+            if (p) {
+                // a port that is not a number makes the entry unusable
+                port = (p->type() == eInteger) ? ((JSON_Integer *)p)->get_value() : 0;
             }
 
             SearchServer *s = new SearchServer;
