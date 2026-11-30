@@ -11,7 +11,7 @@
 # update will overwrite it with whatever HTML is bundled in the
 # update binary.
 
-DEFAULT_IP=c64u
+DEFAULT_IP=192.168.0.64
 
 # use IP from command-line, otherwise the default
 IP=${1:-$DEFAULT_IP}
