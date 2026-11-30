@@ -86,6 +86,34 @@ static bool app_flash_address(uint8_t fpga_type, int *address)
     return false;
 }
 
+extern const char _index_html_start[];
+extern const char _index_html_end[1];
+
+// The page the Web Remote Control Service serves. It is written after the
+// application, so a failure here is reported and nothing more.
+static void write_web_page(Window* window)
+{
+    File *f;
+    uint32_t written = 0;
+    uint32_t length = (uint32_t)(_index_html_end - _index_html_start);
+    FileManager *fm = FileManager :: getFileManager();
+
+    fm->create_dir(HTML_DIRECTORY);
+    FRESULT fres = fm->fopen(HTML_DIRECTORY, "index.html", FA_CREATE_ALWAYS | FA_WRITE, &f);
+    if (fres == FR_OK) {
+        fres = f->write(_index_html_start, length, &written);
+        fm->fclose(f);
+        if ((fres == FR_OK) && (written != length)) {
+            fres = FR_DISK_FULL;
+        }
+    }
+    if (fres == FR_OK) {
+        window_print(window, "Web Remote Control page written.\n");
+    } else {
+        window_print(window, "\033\022Web page not written: %s\033\021\n", FileSystem :: get_error_string(fres));
+    }
+}
+
 bool burn(Window* window)
 {
     int app_address = 0;
@@ -95,6 +123,8 @@ bool burn(Window* window)
     if (user_interface->popup(CONFIRM_MSG " " APPL_VERSION_ASCII "?", BUTTON_YES | BUTTON_NO) != BUTTON_YES) {
         return false;
     }
+    // Asked before anything is written, so the rest runs without a stop
+    bool web_page = (user_interface->popup("Update Web Remote Control page too?", BUTTON_YES | BUTTON_NO) == BUTTON_YES);
 
     window->move_cursor(0, 7);
     window_print(window, "\033\021"); // WHITE
@@ -107,7 +137,12 @@ bool burn(Window* window)
         window_print(window, "\n");
 
     _write_protect(window, flash2, 4096);
-    window_print(window, "\n");
+    if (Ok && web_page)
+        write_web_page(window);
+    else if (Ok)
+        window_print(window, "Web Remote Control page kept.\n");
+    else
+        window_print(window, "\n");
     if (Ok)
         window_print(window, "\033\021Success! :)\n\n");
     else {

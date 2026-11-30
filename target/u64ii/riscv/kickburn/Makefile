@@ -104,7 +104,7 @@ VPATH +=	$(PATH_SW)/portable/riscv
 #VPATH +=	$(PATH_SW)/6502/sidcrt/target
 VPATH +=	$(PATH_SW)/u64
 VPATH +=    $(PATH_SW)/application/update_u2p
-#VPATH +=    $(PATH_SW)/../html
+VPATH +=    $(PATH_SW)/../html
 VPATH +=	$(PATH_SW)/u64ctrl/main
 #VPATH +=    $(FPGA_PATH)
 VPATH +=    ../ultimate/result
@@ -117,7 +117,8 @@ SRCS_6502 =
 
 SRCS_BIN = chars.bin
 
-#SRCS_HTML = index.html
+# The Web Remote Control page, written to /Flash/html on request
+SRCS_HTML = index.html
 
 SRCS_IEC = 
 
@@ -144,6 +145,23 @@ LFLAGS   = --gc-sections
 LINKMETHOD = ld
 
 include ../../../common/rules.mk
+
+ifeq ($(COMMERCIAL)$(BRANDING),11)
+# The C64 Ultimate web page is the stock one with a few texts replaced
+$(OUTPUT)/index.html: $(PATH_SW)/../html/index.html $(PATH_SW)/../html/index_c64u.sed
+	@mkdir -p $(OUTPUT)
+	@sed -f $(PATH_SW)/../html/index_c64u.sed $< > $@
+
+index.o: $(OUTPUT)/index.html
+	@echo Converting $(<F) html to $(@F)..
+	@$(eval was := _binary_$(subst .,_,$(subst /,_,$(subst -,_,$<))))
+	@$(eval becomes := _$(subst .,_,$(subst -,_,$(<F))))
+	@$(OBJCOPY) -I binary -O $(ELFTYPE) --binary-architecture $(ARCHITECTURE) $< $(OUTPUT)/$@ \
+	--rename-section .data=.rodata,alloc,load,readonly,data,contents \
+	--redefine-sym $(was)_start=$(becomes)_start \
+	--redefine-sym $(was)_size=$(becomes)_size \
+	--redefine-sym $(was)_end=$(becomes)_end
+endif
 
 ultimate.chk: ../ultimate/result/ultimate.app
 	@echo Calculating checksum of $< binary to $(@F)..

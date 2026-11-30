@@ -49,6 +49,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - The base is official 1.2.1, so everything Commodore and Gideon added between 1.1.0 and 1.2.1 is there.
 - The FlashPatch reads the FPGA type before it writes and picks the address that belongs to it. On an FPGA it does not know it writes nothing.
 - Every patch is built in two forms, `.ue2` and `.cfw`. See [Files](#files).
+- The FlashPatch can install prkl's Web Remote Control page. It asks first. See [Web page](#web-page).
 - The search list is written anew on the 1.2.1 search code and keeps its connection fixes. A server can be given by IP address. Each service keeps its own search form.
 - Fixed: the "WASD Port 1/2" modes of the Joystick Swapper never switched on. C=+J now keeps the WASD mode.
 - Fixed: an oversized `branding.json` could write outside its tables.
@@ -80,7 +81,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 | File | What it does |
 |---|---|
 | `Prkl_SoftPatch_<version>.ue2` / `.cfw` | Starts prkl from RAM. Nothing is written. A power cycle brings back what is in flash. |
-| `Prkl_FlashPatch_<version>.ue2` / `.cfw` | Writes prkl into flash, in place of the firmware application. The FPGA core, the Wi-Fi module firmware, the ROMs, your settings and the files in `/Flash` are not touched. |
+| `Prkl_FlashPatch_<version>.ue2` / `.cfw` | Writes prkl into flash, in place of the firmware application. If you say yes to its second question it also replaces the Web Remote Control page (`/Flash/html/index.html`). The FPGA core, the Wi-Fi module firmware, the ROMs, your settings and the other files in `/Flash` are not touched. |
 
 `.ue2` and `.cfw` hold the same program. A `.cfw` has an extra header with the product name; machines that only accept `.cfw` need that form.
 
@@ -127,7 +128,7 @@ Release files are not kept in the repository. When a version is released they ar
 2. Copy `Prkl_SoftPatch_<version>.ue2` to the machine: a USB stick, the SD card, or FTP to `/Temp`.
 3. Select the file in the file browser and choose "Run Update". The loader shows the checks and asks "Kickstart ...?". Answer Yes.
 4. Try it. The title bar and System Information show the prkl version. If anything is wrong, switch the power off and on: the machine is back on what it had.
-5. When you are satisfied, run `Prkl_FlashPatch_<version>.ue2` the same way. It says "Programming FLASH!" and asks "Program ...?". Do not cut the power while it writes. It restarts by itself.
+5. When you are satisfied, run `Prkl_FlashPatch_<version>.ue2` the same way. It says "Programming FLASH!" and asks two questions before it writes anything: "Program ...?" and "Update Web Remote Control page too?". Yes is preselected for both. Do not cut the power while it writes. It restarts by itself.
 
 Start the patch from the machine's own screen or keyboard. The question has to be answered there.
 
@@ -142,7 +143,7 @@ This was tested on the XC7A50T machine with the `.ue2` form: from prkl `1.2.1s2p
 **Note your settings first.** The official updater asks "Reformat Flash Memory? (Recommended)". If you answer yes:
 
 - every setting is back at its factory default, the video mode included
-- the files in `/Flash` are gone: `server.json`, `branding.json` and the web page you uploaded. The updater installs the official web page
+- the files in `/Flash` are gone: `server.json`, `branding.json` and prkl's web page. The updater installs the official web page
 - the network services (web, FTP, telnet) are off until you switch them on again in the menu
 
 That is the state the machine was in after the test. What stays if you answer no was not tried.
@@ -155,13 +156,20 @@ A SoftPatch needs no way back: power off, power on.
 
 ## Web page
 
-The web page is a file in the machine's flash (`/Flash/html/index.html`). Neither patch writes it, so after installing prkl you still see the official page, without the C64 Screen and Data Streams pages.
+The Web Remote Control page is what you see when you open the machine's address in a browser (the "Web Remote Control Service" has to be enabled). It is a file in the machine's flash, `/Flash/html/index.html`, separate from the firmware.
 
-To install prkl's page, with FTP enabled on the machine:
+The FlashPatch asks "Update Web Remote Control page too?" before it writes anything:
+
+- **Yes** (preselected): after the firmware it replaces that file with prkl's page, which has the C64 Screen and Data Streams pages.
+- **No**: the file stays as it is. Choose this if you have edited the page yourself, or want to keep the official one.
+
+If the page cannot be written the loader says so and carries on; the firmware is already installed at that point. The SoftPatch never writes the page, so a SoftPatch start shows whatever page is in flash.
+
+To install the page by hand, with FTP enabled on the machine:
 
     ./upload-html.sh <address of the machine>
 
-or copy `html/index.html` to `/Flash/html/index.html` yourself. Keep a copy of the old file if you want it back; the official updater also installs the official page again.
+or copy `html/index.html` to `/Flash/html/index.html` yourself. The official updater installs the official page again.
 
 Notes:
 
