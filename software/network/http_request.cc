@@ -150,7 +150,9 @@ JSON *convert_buffer_to_json(t_BufferedBody *body)
 {
     body->buffer[body->size] = 0;
     JSON *json = NULL;
-    int j = convert_text_to_json_objects((char *)body->buffer, body->size, 1000, &json);
+    // A search answer can fill the 16 KB body buffer with short tokens (a home
+    // server sends every match at once), which is well over 1000 of them.
+    int j = convert_text_to_json_objects((char *)body->buffer, body->size, 6000, &json);
     if (j < 0) {
         if (json) {
             delete json;
