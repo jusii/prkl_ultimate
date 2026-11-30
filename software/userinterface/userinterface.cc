@@ -1064,14 +1064,33 @@ char* unescape_unicode(char *str) {
     return str;
 }
 
+// What branding.json set for the title. The file is read once: the first user
+// interface loads it, the later ones (every telnet connection makes one) take
+// their title from here. The colour schemes it sets are in shared tables anyway.
+static bool  branding_loaded = false;
+static char *branding_title[2] = { NULL, NULL };
+static int   branding_color[2] = { -1, -1 };
+
 void UserInterface :: customize()
 {
 #ifndef RECOVERYAPP
     const char* branding_directory = "/Flash/config";
 
+    if (branding_loaded) {
+        for (int i=0; i < 2; i++) {
+            if (branding_title[i])
+                logo_title[i] = branding_title[i];
+            if (branding_color[i] >= 0)
+                logo_color[i] = branding_color[i];
+        }
+        return;
+    }
+
     ConfigManager *cm = ConfigManager :: getConfigManager();
     if (cm->get_safe_mode())
         return;
+
+    branding_loaded = true;
 
     printf("Checking device branding config...\n");
     FileManager *fm = FileManager::getFileManager();
@@ -1109,6 +1128,7 @@ void UserInterface :: customize()
         if (e && (e->type() == eString)) {
             logo_title[i] = strdup(((JSON_String*) e)->get_string());
             unescape_unicode(logo_title[i]);
+            branding_title[i] = logo_title[i];
         }
     }
 
@@ -1116,8 +1136,10 @@ void UserInterface :: customize()
     l = (t && (t->type() == eList)) ? (JSON_List*) t : NULL;
     for (int i=0;(l && (i < l->get_num_elements()) && (i < max_colors));i++) {
         JSON* e = (*l)[i];
-        if (e && (e->type() == eInteger))
+        if (e && (e->type() == eInteger)) {
             logo_color[i] = ((JSON_Integer*) e)->get_value();
+            branding_color[i] = logo_color[i];
+        }
     }
 
     JSON* colorJson = JSON_GET(obj, "color-schemes");
