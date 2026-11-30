@@ -16,6 +16,9 @@
 #include "u64.h"
 #include "rtc.h"
 #include <malloc.h>
+#ifndef RUNS_ON_PC
+#include "FreeRTOS.h"
+#endif
 
 extern C1541 *c1541_A;
 extern C1541 *c1541_B;
@@ -210,11 +213,19 @@ void SystemInfo :: generate(UserInterface *ui)
     buffer.format("\n"
                   "Heap Memory:\n"
                   "============\n");
+    // The firmware allocates from the FreeRTOS heap; mallinfo() reports zero for it.
+#if !defined(RUNS_ON_PC) && defined(configTOTAL_HEAP_SIZE)
+    uint32_t available = (uint32_t)xPortGetFreeHeapSize();
+    uint32_t allocated = (uint32_t)configTOTAL_HEAP_SIZE - available;
+#else
     struct mallinfo mi = mallinfo();
+    uint32_t available = (uint32_t)mi.fordblks;
+    uint32_t allocated = (uint32_t)mi.uordblks;
+#endif
     buffer.format("Total:     %-7u bytes\n"
                   "Allocated: %-7u bytes\n"
                   "Available: %-7u bytes\n",
-                  (uint32_t) (mi.uordblks+mi.fordblks), (uint32_t) mi.uordblks, (uint32_t) mi.fordblks);
+                  allocated + available, allocated, available);
 
     ui->run_editor(buffer.getText(), buffer.getLength());
 }

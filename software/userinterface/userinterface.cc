@@ -2,6 +2,10 @@
 #include <stdio.h>
 #include <malloc.h>
 
+#ifndef RUNS_ON_PC
+#include "FreeRTOS.h"
+#endif
+
 #if !defined(RUNS_ON_PC) && !defined(RECOVERYAPP)
 #include "c64.h"
 #endif
@@ -1180,6 +1184,20 @@ void UserInterface :: customize()
 #endif
 }
 
+// Heap figures. The firmware allocates from the FreeRTOS heap, which
+// mallinfo() knows nothing about (it reports zero); ask FreeRTOS instead.
+static void get_heap_figures(uint32_t &allocated, uint32_t &available)
+{
+#if !defined(RUNS_ON_PC) && defined(configTOTAL_HEAP_SIZE)
+    available = (uint32_t)xPortGetFreeHeapSize();
+    allocated = (uint32_t)configTOTAL_HEAP_SIZE - available;
+#else
+    struct mallinfo mi = mallinfo();
+    allocated = (uint32_t)mi.uordblks;
+    available = (uint32_t)mi.fordblks;
+#endif
+}
+
 void UserInterface :: show_heap_info()
 {
     if (!heap_info)
@@ -1187,9 +1205,10 @@ void UserInterface :: show_heap_info()
     // Show heap information, just overwrite the status line.
     // Simple solution to help with leak hunting...
     screen->move_cursor(0, screen->get_size_y()-1);
-    struct mallinfo mi = mallinfo();
+    uint32_t allocated, available;
+    get_heap_figures(allocated, available);
     char buffer[80];
     sprintf(buffer, "\er\033\035heap: alloc=%-7u, avail=%-7u\e1 ",
-            (uint32_t) mi.uordblks, (uint32_t) mi.fordblks);
+            allocated, available);
     screen->output(buffer);
 }
