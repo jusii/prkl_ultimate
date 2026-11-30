@@ -1000,16 +1000,14 @@ $(document).ready(async function () {
     let charsetBase = 0; // 0 = charset 1 (default), 0x800 = charset 2
     let fontMode = 'auto'; // 'auto' | 'c64' | 'menu'
 
-    // Decode a row of C64 screen RAM (40 cells) into ASCII, treating charset 1
-    // codes (0x01-0x1A = A-Z, 0x40-0x5F passthrough) so we can pattern-match.
+    // Read a row of screen RAM (40 cells) as plain ASCII. The Ultimate menu
+    // writes ASCII codes there, a C64 program writes screen codes (A = 1), so
+    // text of the C64 itself does not come out as words here.
     function rowToAscii(buf, row) {
         let s = '';
         for (let i = 0; i < 40; i++) {
             let c = buf[row * 40 + i] & 0x7f;
-            if (c === 0) s += '@';
-            else if (c >= 1 && c <= 26) s += String.fromCharCode(0x40 + c);
-            else if (c >= 0x20 && c <= 0x5f) s += String.fromCharCode(c);
-            else s += ' ';
+            s += (c >= 0x20 && c <= 0x7e) ? String.fromCharCode(c) : ' ';
         }
         return s;
     }
@@ -1024,7 +1022,8 @@ $(document).ready(async function () {
         let fkeys = (row24.match(/F\d=/g) || []).length;
         if (fkeys >= 2) score += 2;
 
-        // Signal 2: "ULTIMATE" or "COMMODORE" banner text on row 1.
+        // Signal 2: the banner text on row 1, in ASCII. (The BASIC start
+        // screen also says COMMODORE, but in screen codes.)
         let row1 = rowToAscii(buf, 1);
         if (row1.indexOf('ULTIMATE') !== -1 || row1.indexOf('COMMODORE') !== -1) {
             score += 2;
