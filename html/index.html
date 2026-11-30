@@ -1059,14 +1059,16 @@ $(document).ready(async function () {
     async function drawScreen() {
         let chars = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: '0400', length: 1000 });
         let cols  = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd800', length: 1000 });
-        let d018  = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd018', length: 1 });
+        // $D018 (character set), $D020 (border) and $D021 (background) in one read
+        let vic   = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd018', length: 10 });
         if (chars[0] !== 200 || cols[0] !== 200 || chars[1].length < 1000 || cols[1].length < 1000) {
             $('#screenstatus').text('Read failed (' + chars[0] + '/' + cols[0] + ')');
             return;
         }
-        if (d018[0] === 200 && d018[1].length === 1) {
+        let haveVic = (vic[0] === 200 && vic[1].length === 10);
+        if (haveVic) {
             // bit 1: 0 = charset 1 (uppercase+graphics), 1 = charset 2 (lowercase+uppercase)
-            charsetBase = (d018[1][0] & 0x02) ? 0x800 : 0;
+            charsetBase = (vic[1][0] & 0x02) ? 0x800 : 0;
         }
 
         // Pick font: menu font for U64 II overlay screens, C64 ROM otherwise.
@@ -1081,7 +1083,16 @@ $(document).ready(async function () {
         let ctx = canvas.getContext('2d');
         let img = ctx.createImageData(canvas.width, canvas.height);
         let data = img.data;
-        let bg = c64paletteRGB[6]; // BLUE — C64 default screen bg
+        // The menu has its own colours, which cannot be read back: it is
+        // drawn in the C64's default blues. A C64 screen gets the colours
+        // the VIC is set to.
+        let bg = c64paletteRGB[6];
+        let border = c64paletteRGB[14];
+        if (haveVic && !useMenuFont) {
+            border = c64paletteRGB[vic[1][8] & 0x0f];
+            bg = c64paletteRGB[vic[1][9] & 0x0f];
+        }
+        canvas.style.borderColor = 'rgb(' + border.join(',') + ')';
         for (let p = 0; p < data.length; p += 4) {
             data[p] = bg[0]; data[p+1] = bg[1]; data[p+2] = bg[2]; data[p+3] = 255;
         }
