@@ -43,6 +43,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **Data streams to a plain IP address** work, and a stream to a host that was briefly unreachable recovers.
 - **"PRKL ADDITIONS"** page in the main menu, and hotkey labels in the banner. The labels can be switched off: User Interface, "Prkl Banner Hotkeys".
 - A build switch for the product names. See [Branding](#branding).
+- **Interface Style**: the menus as the official firmware has them, or as Gideon's own firmware has them. See [Interface Style](#interface-style).
 
 ### New in the 1.2.1 line
 
@@ -265,6 +266,29 @@ Why it exists, in Spiffy's words: separate branding files are a common way to sh
 
 ---
 
+## Interface Style
+
+The firmware holds two looks and picks one when it starts:
+
+| | C64U | Ultimate |
+|---|---|---|
+| Start screen | the launcher menu | the file browser |
+| Settings (F2) | Video, Audio, System, Peripheral, Network, with short page names | grouped as in Gideon's firmware, with the full page names |
+| Function keys | F1 action menu, F3 / F5 page up / down, F7 help | F1 / F7 page up / down, F3 help, F5 action menu |
+| Footers, help texts, window corners, some entry names | as in the official firmware | as in Gideon's firmware |
+| Search page | with the licence notice | without it |
+| SID and MUS player title | THE C-64 ULTIMATE ... PLAYER | THE ULTIMATE C-64 ... PLAYER |
+
+The setting is **User Interface, "Interface Style"**: `Auto`, `Ultimate` or `C64U`. `Auto` follows the machine, which on a Commodore 64 Ultimate means `C64U`. A change takes effect at the next start, so save the settings and restart.
+
+The style changes what is drawn and what the keys do, nothing else. The defaults of the settings, the built-in ROMs, the light drivers and the product name belong to the machine and stay as they are. Stored settings are not touched by a change of style.
+
+There is one list of seven colour schemes in both styles. The first six are the ones the firmware always had; the seventh, "Standard Blue", is the blue of Gideon's firmware. "Ultimate Black" and the 128 scheme differ in one colour between the two firmwares, and that colour follows the style.
+
+In the Ultimate style there is no launcher, so the "PRKL ADDITIONS" and "LICENSE INFORMATION" pages and the hotkey labels in the banner are not shown.
+
+---
+
 ## Hotkeys
 
 They work while the menu is open.
@@ -296,7 +320,7 @@ The results are `Prkl_SoftPatch_<version>.ue2/.cfw` and `Prkl_FlashPatch_<versio
 
 - `./build.sh spiffy BRANDING=1` builds with the Commodore names. Remove the `output` and `result` folders of the targets first: object files do not notice the switch.
 - A patch must be rebuilt whenever the firmware changes. It carries a checksum of the firmware and refuses to start one that does not match.
-- `make u64ii COMMERCIAL=0` builds Gideon's stock flavour from the same tree.
+- There is no build switch for the look any more. One firmware holds both interface styles and picks at start, see [Interface Style](#interface-style).
 
 For everything else about the source tree see Gideon's [README](README.txt).
 
