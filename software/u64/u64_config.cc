@@ -183,9 +183,7 @@ static SemaphoreHandle_t resetSemaphore;
 #define CFG_VIC_TEST          0xA9
 #define CFG_HDMI_TX_SWING     0xAB
 #define CFG_HDMI_RESOLUTION   0xAC
-#if COMMERCIAL
 #define CFG_MODEL             0xAD
-#endif
 
 uint8_t C64_EMUSID1_BASE_BAK;
 uint8_t C64_EMUSID2_BASE_BAK;
@@ -267,12 +265,9 @@ const char *scan_modes[] = {
 
 const char *stereo_addr[] = { "Off", "A5", "A6", "A7", "A8", "A9" };
 const char *sid_split[] = { "Off", "1/2 (A5)", "1/2 (A6)", "1/2 (A7)", "1/2 (A8)", "1/4 (A5,A6)", "1/4 (A5,A8)", "1/4 (A7,A8)" };
-#if COMMERCIAL
 static const char *models[] = { "BASIC Beige", "Starlight Edition", "Founders Edition" };
-static const char *iec_modes[] = { "All Connected", "C64U <-> Internal", "Ext. <-> Int.", "C64U <-> External" };
-#else
+// The texts that name the machine are Gideon's here; set_board_texts_and_defaults() puts in "C64U"
 static const char *iec_modes[] = { "All Connected", "C64 <-> Internal", "Ext. <-> Int.", "C64 <-> External" };
-#endif
 static const char *joyswaps[] = { "Normal", "Swapped", "WASD Port 2", "WASD Port 1", "WASD P2 No KB", "WASD P1 No KB" };
 static const char *en_dis5[] = { "Disabled", "Enabled", "Transp. Border" };
 static const char *digi_levels[] = { "Off", "Low", "Medium", "High" };
@@ -330,11 +325,7 @@ static const char *speeds_u64[]   = { " 1", " 2", " 3", " 4", " 5", " 6", " 8", 
 static const char *speeds_u64ii[] = { " 1", " 2", " 3", " 4", " 6", " 8", "10", "12", "14", "16", "20", "24", "32", "40", "48", "64" };
 // The order of these must match the POWERON_MODE_* defines of the control module
 static const char *poweron_modes[] = { "Off", "On", "Last State" };
-#if COMMERCIAL
-static const char *speed_regs[] = { "Off", "Manual", "C64U Turbo Registers", "TurboEnable Bit", "a", "b" };
-#else
 static const char *speed_regs[] = { "Off", "Manual", "U64 Turbo Registers", "TurboEnable Bit", "a", "b" };
-#endif
 static const uint8_t speedregs_regvalues[] = { 0x00, 0x00, 0x01, 0x05, 0x00, 0x00 }; // removed 3 and 7
 
 /*
@@ -357,12 +348,10 @@ dc 0c 11 00 00 9e 01 1d  00 72 51 d0 1e 20 6e 28
 */
 
 struct t_cfg_definition u64_cfg[] = {
-#if COMMERCIAL
+#if U64 == 2
     { CFG_MODEL,                CFG_TYPE_ENUM, "C64U Model",                   "%s", models,       0,  2, 1 },
-    { CFG_SYSTEM_MODE,          CFG_TYPE_ENUM, "System Mode",                  "%s", color_sel,    0,  5, 0 },
-#else
-    { CFG_SYSTEM_MODE,          CFG_TYPE_ENUM, "System Mode",                  "%s", color_sel,    0,  5, 1 },
 #endif
+    { CFG_SYSTEM_MODE,          CFG_TYPE_ENUM, "System Mode",                  "%s", color_sel,    0,  5, 1 }, // 0 on a Commodore board
 #if U64 == 2
     { CFG_HDMI_RESOLUTION,      CFG_TYPE_ENUM, "HDMI Scan Resolution",         "%s", scan_modes,   0,  5, 0 },
     { CFG_JOYSWAP,              CFG_TYPE_ENUM, "Joystick Swapper",             "%s", joyswaps,     0,  3, 0 },
@@ -457,17 +446,11 @@ struct t_cfg_definition u64_mixer_cfg[] = {
     { CFG_MIXER3_VOL,           CFG_TYPE_ENUM, "Vol Socket 2",                 "%s", volumes,      0, 30, 24 },
     { CFG_MIXER4_VOL,           CFG_TYPE_ENUM, "Vol Sampler L",                "%s", volumes,      0, 30, 24 },
     { CFG_MIXER5_VOL,           CFG_TYPE_ENUM, "Vol Sampler R",                "%s", volumes,      0, 30, 24 },
-#if COMMERCIAL
-    { CFG_MIXER6_VOL,           CFG_TYPE_ENUM, "Vol Drive 1",                  "%s", volumes,      0, 30, 0 },
-    { CFG_MIXER7_VOL,           CFG_TYPE_ENUM, "Vol Drive 2",                  "%s", volumes,      0, 30, 0 },
-    { CFG_MIXER8_VOL,           CFG_TYPE_ENUM, "Vol Tape Read",                "%s", volumes,      0, 30, 0 },
-    { CFG_MIXER9_VOL,           CFG_TYPE_ENUM, "Vol Tape Write",               "%s", volumes,      0, 30, 0 },
-#else
+    // The next four are 0 (off) on a Commodore board
     { CFG_MIXER6_VOL,           CFG_TYPE_ENUM, "Vol Drive 1",                  "%s", volumes,      0, 30, 11 },
     { CFG_MIXER7_VOL,           CFG_TYPE_ENUM, "Vol Drive 2",                  "%s", volumes,      0, 30, 11 },
     { CFG_MIXER8_VOL,           CFG_TYPE_ENUM, "Vol Tape Read",                "%s", volumes,      0, 30, 4 },
     { CFG_MIXER9_VOL,           CFG_TYPE_ENUM, "Vol Tape Write",               "%s", volumes,      0, 30, 4 },
-#endif
     { CFG_MIXER0_PAN,           CFG_TYPE_ENUM, "Pan UltiSID 1",                "%s", pannings,     0, 10, 5 },
     { CFG_MIXER1_PAN,           CFG_TYPE_ENUM, "Pan UltiSID 2",                "%s", pannings,     0, 10, 5 },
     { CFG_MIXER2_PAN,           CFG_TYPE_ENUM, "Pan Socket 1",                 "%s", pannings,     0, 10, 2 },
@@ -496,11 +479,31 @@ struct t_cfg_definition u64_speaker_mixer_cfg[] = {
 
 extern Overlay *overlay;
 
+// Texts that name the machine and the defaults of the settings follow the
+// board. Called before the first table is registered.
+static void set_board_texts_and_defaults(void)
+{
+    static bool done = false;
+    if (done || !isCommodoreBoard()) {
+        return;
+    }
+    done = true;
+    iec_modes[1] = "C64U <-> Internal";
+    iec_modes[3] = "C64U <-> External";
+    speed_regs[2] = "C64U Turbo Registers";
+    cfg_set_default(u64_cfg, CFG_SYSTEM_MODE, 0);
+    cfg_set_default(u64_mixer_cfg, CFG_MIXER6_VOL, 0);
+    cfg_set_default(u64_mixer_cfg, CFG_MIXER7_VOL, 0);
+    cfg_set_default(u64_mixer_cfg, CFG_MIXER8_VOL, 0);
+    cfg_set_default(u64_mixer_cfg, CFG_MIXER9_VOL, 0);
+}
+
 
 ////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////
 U64Config :: U64Mixer :: U64Mixer()
 {
+    set_board_texts_and_defaults();
     register_store(STORE_PAGE_ID, "Audio Mixer", u64_mixer_cfg);
     cfg->set_sort_order(SORT_ORDER_CFG_MIXER);
 
@@ -926,6 +929,7 @@ U64Config :: U64Config() : SubSystem(SUBSYSID_U64)
     u64_configurator = this; // hack
 
     if (getFpgaCapabilities() & CAPAB_ULTIMATE64) {
+        set_board_texts_and_defaults();
         struct t_cfg_definition *def = u64_cfg;
         register_store(STORE_PAGE_ID, "U64 Specific Settings", def);
 
@@ -985,15 +989,15 @@ U64Config :: U64Config() : SubSystem(SUBSYSID_U64)
             case 0x0E: // ctrl-n
                 cfg->set_value(CFG_SYSTEM_MODE, 1);
                 break;
-#if COMMERCIAL
+#if U64 == 2
             case 0x02: // ctrl-b
-                cfg->set_value(CFG_MODEL, 0);
+                if (isCommodoreBoard()) cfg->set_value(CFG_MODEL, 0);
                 break;
             case 0x13: // ctrl-s
-                cfg->set_value(CFG_MODEL, 1);
+                if (isCommodoreBoard()) cfg->set_value(CFG_MODEL, 1);
                 break;
             case 0x06: // ctrl-f
-                cfg->set_value(CFG_MODEL, 2);
+                if (isCommodoreBoard()) cfg->set_value(CFG_MODEL, 2);
                 break;
 #endif
             default:
@@ -1119,17 +1123,12 @@ void U64Config :: effectuate_settings()
     setCpuSpeed(cfg->find_item(CFG_SPEED_REGS));
 
     //printf("U64Config :: effectuate_settings()\n");
-#if COMMERCIAL
-    uint8_t sp_vol = cfg->get_value(CFG_SPEAKER_VOL);
-    U2PIO_SPEAKER_EN = sp_vol ? (sp_vol << 1) | 0x01 : 0;
-#else
     if (cfg->get_value(CFG_SPEAKER_EN)) {
         uint8_t sp_vol = cfg->get_value(CFG_SPEAKER_VOL);
         U2PIO_SPEAKER_EN = sp_vol ? (sp_vol << 1) | 0x01 : 0;
     } else {
         U2PIO_SPEAKER_EN = 0;
     }
-#endif
     C64_SCANLINES    = cfg->get_value(CFG_SCANLINES);
     hdmiSetting = cfg->get_value(CFG_HDMI_ENABLE);
 
@@ -2936,7 +2935,7 @@ void U64Config :: late_init_palette(void *obj, void *param)
     }
 }
 
-#if COMMERCIAL
+#if U64 == 2
 #include "bling_board.h"
 #endif
 void U64Config :: setup_config_menu(void)
@@ -2956,15 +2955,11 @@ void U64Config :: setup_config_menu(void)
 //    grp->append(cfg->find_item(CFG_CHROMA_DELAY)->set_item_altname("Chroma Delay Tuning"));
 
     grp = ConfigGroupCollection :: getGroup(GROUP_NAME_LEDS, SORT_ORDER_CFG_LEDS);
-#if COMMERCIAL
-    if (!BLINGBOARD_INSTALLED) { // No Bling Board => standard power LED
-        grp->append(ConfigItem :: heading("Power LED"));
-    } else {
+    if (isCommodoreBoard() && hasBlingBoard()) { // the light board has its own power LED
         grp->append(ConfigItem :: heading("Power LED (if installed)"));
+    } else {
+        grp->append(ConfigItem :: heading("Power LED"));
     }
-#else
-    grp->append(ConfigItem :: heading("Power LED"));
-#endif
     grp->append(cfg->find_item(CFG_LED_SELECT_0)->set_item_altname("Output 1"));
     grp->append(cfg->find_item(CFG_LED_SELECT_1)->set_item_altname("Output 2"));
     grp->append(ConfigItem :: separator());
@@ -3006,8 +3001,10 @@ void U64Config :: setup_config_menu(void)
     grp->append(cfg->find_item(CFG_SUPERCPU_DET));
 
     grp = ConfigGroupCollection :: getGroup("Machine Tweaks", SORT_ORDER_CFG_TWEAKS);
-#if COMMERCIAL
-    grp->append(cfg->find_item(CFG_MODEL));
+#if U64 == 2
+    if (isCommodoreBoard()) {
+        grp->append(cfg->find_item(CFG_MODEL));
+    }
 #endif
     grp->append(cfg->find_item(CFG_IEC_BURST_EN));
     grp->append(cfg->find_item(CFG_PARCABLE_ENABLE)->set_item_altname("Parallel Cable to Drive A"));
@@ -3067,7 +3064,7 @@ void U64Config :: DetermineOverlaySettings(t_video_mode mode, t_hdmi_mode hdmimo
     }
 }
 
-#if COMMERCIAL
+#if U64 == 2
 int U64Config :: get_model(void)
 {
     if(!BLINGBOARD_INSTALLED)

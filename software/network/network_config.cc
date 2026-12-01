@@ -18,19 +18,12 @@ struct t_cfg_definition network_config[] = {
     { CFG_NETWORK_PASSWORD,        CFG_TYPE_STRPASS,    "Network Password",                 "%s", NULL,       3, 31, (int)"" },
     { 0xFE,                        CFG_TYPE_SEP,        "",                                 "",   NULL,       0,  0, 0 },
     { 0xFE,                        CFG_TYPE_SEP,        "Services",                         "",   NULL,       0,  0, 0 },
-#if COMMERCIAL
-    { CFG_NETWORK_ULTIMATE_IDENT_SERVICE, CFG_TYPE_ENUM,"Ultimate Ident Service",           "%s", en_dis,     0,  1, 0 },
-    { CFG_NETWORK_ULTIMATE_DMA_SERVICE, CFG_TYPE_ENUM,  "Ultimate DMA Service",             "%s", en_dis,     0,  1, 0 },
-    { CFG_NETWORK_TELNET_SERVICE,   CFG_TYPE_ENUM,      "Telnet Remote Menu Service",       "%s", en_dis,     0,  1, 0 },
-    { CFG_NETWORK_FTP_SERVICE,      CFG_TYPE_ENUM,      "FTP File Service",                 "%s", en_dis,     0,  1, 0 },
-    { CFG_NETWORK_HTTP_SERVICE,     CFG_TYPE_ENUM,      "Web Remote Control Service",       "%s", en_dis,     0,  1, 0 },
-#else
+    // On a Commodore board the five services are off by default, see init()
     { CFG_NETWORK_ULTIMATE_IDENT_SERVICE, CFG_TYPE_ENUM,"Ultimate Ident Service",           "%s", en_dis,     0,  1, 1 },
     { CFG_NETWORK_ULTIMATE_DMA_SERVICE, CFG_TYPE_ENUM,  "Ultimate DMA Service",             "%s", en_dis,     0,  1, 1 },
     { CFG_NETWORK_TELNET_SERVICE,   CFG_TYPE_ENUM,      "Telnet Remote Menu Service",       "%s", en_dis,     0,  1, 1 },
     { CFG_NETWORK_FTP_SERVICE,      CFG_TYPE_ENUM,      "FTP File Service",                 "%s", en_dis,     0,  1, 1 },
     { CFG_NETWORK_HTTP_SERVICE,     CFG_TYPE_ENUM,      "Web Remote Control Service",       "%s", en_dis,     0,  1, 1 },
-#endif
     { CFG_NETWORK_REMOTE_SYSLOG_SERVER, CFG_TYPE_STRING,"Log to Syslog Server",             "%s", NULL,       8, 31, (int)"" },
     { 0xFE,                        CFG_TYPE_SEP,        "",                                 "",   NULL,       0,  0, 0 },
     { 0xFE,                        CFG_TYPE_SEP,        "Time Synchronization",             "",   NULL,       0,  0, 0 },
@@ -55,6 +48,13 @@ void NetworkConfig :: init()
 {
     char *hostname = getProductDefaultHostname(default_hostname, sizeof(default_hostname));
     strcpy(default_hostname, hostname ? hostname : "Small Buffer");
+    if (isCommodoreBoard()) {
+        cfg_set_default(network_config, CFG_NETWORK_ULTIMATE_IDENT_SERVICE, 0);
+        cfg_set_default(network_config, CFG_NETWORK_ULTIMATE_DMA_SERVICE, 0);
+        cfg_set_default(network_config, CFG_NETWORK_TELNET_SERVICE, 0);
+        cfg_set_default(network_config, CFG_NETWORK_FTP_SERVICE, 0);
+        cfg_set_default(network_config, CFG_NETWORK_HTTP_SERVICE, 0);
+    }
     cfg = ConfigManager :: getConfigManager()->register_store(0x4E455400, "Network Settings", network_config, this);
     cfg->set_sort_order(SORT_ORDER_CFG_SERVICES);
     sort_zone_order();
