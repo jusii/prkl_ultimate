@@ -30,6 +30,7 @@ public:
     virtual ~MainMenu();
 
     virtual void init();
+    TreeBrowser *getFileBrowser(void) { return root_tree_browser; }
     void redraw();
     int poll(int);
     int select_item(void);

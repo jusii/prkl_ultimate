@@ -7,6 +7,108 @@
 #include "u64.h"
 #include "branding.h"
 
+// U64II_BLACKBOARD reads bit 0 set on Gideon's Elite II board and clear on the
+// board Commodore builds the C64 Ultimate on. No other product has the register.
+bool isCommodoreBoard(void)
+{
+#if U64 == 2
+    return (U64II_BLACKBOARD & 1) == 0;
+#else
+    return false;
+#endif
+}
+
+bool hasBlingBoard(void)
+{
+#if U64 == 2
+    return (BLINGBOARD_INSTALLED) != 0;
+#else
+    return false;
+#endif
+}
+
+// The two looks. "Ultimate" is Gideon's firmware, "C64U" the official firmware
+// of the Commodore 64 Ultimate.
+static const InterfaceStyle style_ultimate = {
+    false,  // launcher
+    false,  // logo_title
+    false,  // bordered_windows
+    false,  // rounded_corners
+    false,  // grouped_settings
+    false,  // search_footer
+    false,  // search_licence_notice
+    true,   // own_telnet_scheme
+    6,      // black_status_color
+    0,      // c128_selected_rev
+    6,      // loader_scheme: Standard Blue
+    "UHTD",
+    "F1:         Page up\n"
+    "F3:         Help\n"
+    "F5:         Action Menu\n"
+    "F7:         Page down\n",
+    "Search Assembly64",
+    "",
+    "F1          Page Up\n"
+    "F7          Page Down\n"
+    "F3          Show this help text\n",
+    "F3=HELP",
+    "%#s\eJ DIR%c",
+    "Ftp",
+    "Flash Disk",
+    "C64 Machine",
+    "  *** THE ULTIMATE C-64 ### PLAYER ***  ",
+};
+
+static const InterfaceStyle style_c64u = {
+    true,   // launcher
+    true,   // logo_title
+    true,   // bordered_windows
+    true,   // rounded_corners
+    true,   // grouped_settings
+    true,   // search_footer
+    true,   // search_licence_notice
+    false,  // own_telnet_scheme
+    12,     // black_status_color
+    1,      // c128_selected_rev
+    0,      // loader_scheme: the first scheme
+    "TUDH",
+    "F1:         Action Menu\n"
+    "F3:         Page up\n"
+    "F5:         Page down\n"
+    "F7:         Help\n",
+    BRAND_SEARCH_TITLE,
+    "WASD:       Up/Left/Down/Right\n",
+    "F3          Page Up\n"
+    "F5          Page Down\n"
+    "F7          Show this help text\n",
+    " F7=Help",
+    "%#s\eC DIR%c",
+    "FTP",
+    "Internal Memory",
+    "Power & Reset",
+    "  *** THE C-64 ULTIMATE ### PLAYER ***  ",
+};
+
+static int interface_style = -1; // not read yet: follow the board
+
+void setInterfaceStyle(int setting)
+{
+    if (interface_style < 0) {
+        interface_style = setting;
+    }
+}
+
+const InterfaceStyle *interfaceStyle(void)
+{
+    switch (interface_style) {
+    case INTERFACE_STYLE_ULTIMATE:
+        return &style_ultimate;
+    case INTERFACE_STYLE_C64U:
+        return &style_c64u;
+    }
+    return isCommodoreBoard() ? &style_c64u : &style_ultimate;
+}
+
 // Longest supported product_name string is 17. Update below functions and callers if this increases!
 
 static const char *product_name[] = {
@@ -15,13 +117,8 @@ static const char *product_name[] = {
     "Ultimate II+",
     "Ultimate II+L",
     "Ultimate 64",
-#if COMMERCIAL
-    BRAND_PRODUCT_NAME_MK1,
-    BRAND_PRODUCT_NAME,
-#else
     "Ultimate 64 Elite",
     "Ultimate 64-II",
-#endif
 };
 
 static const char *product_hostname[] = {
@@ -30,13 +127,8 @@ static const char *product_hostname[] = {
     "Ultimate-IIp",
     "Ultimate-IIpL",
     "Ultimate-64",
-#if COMMERCIAL
-    BRAND_HOSTNAME_MK1,
-    BRAND_HOSTNAME,
-#else    
     "Ultimate-64-Elite",
     "Ultimate-64-II",
-#endif
 };
 
 static const char *product_families[] = {
@@ -56,11 +148,7 @@ const char *getBoardRevision(void)
 
     switch (rev) {
     case 0x10:
-#if COMMERCIAL
-        return "C64U V2.5 (TI HDMI)";
-#else
-        return "U64 V2.5 (TI HDMI)";
-#endif
+        return isCommodoreBoard() ? "C64U V2.5 (TI HDMI)" : "U64 V2.5 (TI HDMI)";
     case 0x11:
         return "U64 V1.1 (Null Series)";
     case 0x12:
@@ -71,17 +159,10 @@ const char *getBoardRevision(void)
         return "U64 V1.4 (Std/Elite)";
     case 0x15:
         return "U64E V2.0 (Early Proto)";
-#if COMMERCIAL
     case 0x16:
-        return "C64U V2.1 (Null Series)";
+        return isCommodoreBoard() ? "C64U V2.1 (Null Series)" : "U64E V2.1 (Null Series)";
     case 0x17:
-        return "C64U V2.5 (Mass Prod)";
-#else
-    case 0x16:
-        return "U64E V2.1 (Null Series)";
-    case 0x17:
-        return "U64E V2.2 (Mass Prod)";
-#endif
+        return isCommodoreBoard() ? "C64U V2.5 (Mass Prod)" : "U64E V2.2 (Mass Prod)";
     }
     return "Unknown";
 }
@@ -129,6 +210,10 @@ uint8_t getProductId() {
 
 const char *getProductString() {
     uint8_t product = getProductId();
+    // The product is named after the board, not after the interface style
+    if (product == PRODUCT_ULTIMATE_64_ELITE_II && isCommodoreBoard()) {
+        return BRAND_PRODUCT_NAME;
+    }
     if (product >= sizeof(product_name) / sizeof(char *))
         product = 0;
     return  product_name[product];
@@ -136,14 +221,9 @@ const char *getProductString() {
 
 // The product name an update file must carry in its header to be accepted
 const char *getProductUpdateName() {
-#if COMMERCIAL
-    switch (getProductId()) {
-    case PRODUCT_ULTIMATE_64_ELITE:
-        return UPDATE_FILE_PRODUCT_NAME_MK1;
-    case PRODUCT_ULTIMATE_64_ELITE_II:
+    if (getProductId() == PRODUCT_ULTIMATE_64_ELITE_II && isCommodoreBoard()) {
         return UPDATE_FILE_PRODUCT_NAME;
     }
-#endif
     return getProductString();
 }
 
@@ -226,6 +306,9 @@ char *getProductDefaultHostname(char *buf, int sz)
     if (product >= sizeof(product_hostname) / sizeof(char *))
         product = 0;
     const char *hostname = product_hostname[product];
+    if (product == PRODUCT_ULTIMATE_64_ELITE_II && isCommodoreBoard()) {
+        hostname = BRAND_HOSTNAME;
+    }
     strcpy(buf, hostname);
 
     // Try to make hostname unique by adding the last 3 octets of MAC to hostname (same algo used

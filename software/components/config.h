@@ -29,7 +29,9 @@
 
 #define CFG_FILEPATH "/flash/config"
 // Groups
-#if COMMERCIAL
+// The numbers below identify a settings page and give its place in the C64U
+// interface style. config_sort_order() in config_menu.h translates them for
+// the Ultimate style, whose headers are the ULT_SORT_ORDER_HDR ones.
 #define SORT_ORDER_HDR_VIDEO    100
 #define SORT_ORDER_CFG_VIDEO    110 //
 #define SORT_ORDER_CFG_CLOCK    150 //
@@ -66,46 +68,13 @@
 #define SORT_ORDER_CFG_WIFI     520 //
 #define SORT_ORDER_CFG_SERVICES 530 //
 #define SORT_ORDER_CFG_STREAMS  540 //
-#else
-#define SORT_ORDER_HDR_AUVID    100
-#define SORT_ORDER_CFG_VIDEO    110 //
-#define SORT_ORDER_CFG_MIXER    120 //
-#define SORT_ORDER_CFG_SPEAKER  130 //
-#define SORT_ORDER_CFG_LEDS     140 // 
-#define SORT_ORDER_CFG_CLOCK    150 //
 
-#define SORT_ORDER_HDR_C64      200
-#define SORT_ORDER_CFG_MEM      210 //
-#define SORT_ORDER_CFG_TURBO    220 //
-#define SORT_ORDER_CFG_TWEAKS   230 //
-#define SORT_ORDER_CFG_POWER    240 //
-
-#define SORT_ORDER_HDR_USERIF   300
-#define SORT_ORDER_CFG_USERIF   310 //
-
-#define SORT_ORDER_HDR_SID      500
-#define SORT_ORDER_CFG_SIDSKT   501 //
-#define SORT_ORDER_CFG_SIDADDR  502 //
-#define SORT_ORDER_CFG_ULTISID  503 //
-#define SORT_ORDER_CFG_SIDREP   510 // and 511 for socket 2
-#define SORT_ORDER_CFG_SIDPLAY  520 //
-
-#define SORT_ORDER_HDR_PERIPH   600
-#define SORT_ORDER_CFG_DRIVE_A  610 //
-#define SORT_ORDER_CFG_DRIVE_B  611 //
-#define SORT_ORDER_CFG_SOFTIEC  620 //
-#define SORT_ORDER_CFG_TAPE     630 //
-#define SORT_ORDER_CFG_PRINTER  640 //
-#define SORT_ORDER_CFG_MODEM    650 //
-#define SORT_ORDER_CFG_JOYSTICK 660 //
-
-#define SORT_ORDER_HDR_NETWORK  700
-#define SORT_ORDER_CFG_ETH      710 //
-#define SORT_ORDER_CFG_WIFI     720 //
-#define SORT_ORDER_CFG_SERVICES 730 //
-#define SORT_ORDER_CFG_STREAMS  740 //
-#define SORT_ORDER_CFG_CARTROM  SORT_ORDER_CFG_MEM
-#endif
+#define ULT_SORT_ORDER_HDR_AUVID    100
+#define ULT_SORT_ORDER_HDR_C64      200
+#define ULT_SORT_ORDER_HDR_USERIF   300
+#define ULT_SORT_ORDER_HDR_SID      500
+#define ULT_SORT_ORDER_HDR_PERIPH   600
+#define ULT_SORT_ORDER_HDR_NETWORK  700
 
 // #define SORT_ORDER_HDR_MISC     800
 
@@ -134,6 +103,18 @@ struct t_cfg_definition
     int  min, max;
     long int def; // also used as pointer to default string. For 64 bit systems it needs to be a long!
 };
+
+// Changes the default of one item of a table that has not been registered yet.
+// The tables hold the defaults of Gideon's boards; a Commodore board changes
+// the ones that differ before it registers the table.
+inline void cfg_set_default(t_cfg_definition *defs, uint8_t id, long int def)
+{
+    for (; defs->type != CFG_TYPE_END; defs++) {
+        if (defs->id == id && defs->type != CFG_TYPE_SEP) {
+            defs->def = def;
+        }
+    }
+}
 
 class ConfigPage;
 class ConfigStore;

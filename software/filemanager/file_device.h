@@ -25,6 +25,7 @@ public:
     int  probe(void);
     // int fetch_children(void);
     void get_display_string(char *buffer, int width);
+    virtual const char *get_display_name(void) { return display_name; }
 };
 
 #endif
