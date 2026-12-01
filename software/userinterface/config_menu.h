@@ -6,6 +6,7 @@
 #include "context_menu.h"
 #include "config.h"
 #include "subsys.h"
+#include "product.h"
 
 #define BR_EVENT_OUT   1
 #define BR_EVENT_CLOSE 2
@@ -132,8 +133,7 @@ public:
 
 };
 
-#if COMMERCIAL
-// Short names for the pages of the settings menu
+// Short names for the pages of the settings menu, used in the C64U interface style
 struct t_config_page_alias {
     const char *name;
     const char *alias;
@@ -171,30 +171,67 @@ inline const char *config_page_alias(const char *name)
     }
     return NULL;
 }
-#endif
+
+// Place of a settings page in the menu of the current interface style
+inline int config_sort_order(int order)
+{
+    static const struct { short c64u; short ultimate; } table[] = {
+        { SORT_ORDER_CFG_VIDEO,    110 },
+        { SORT_ORDER_CFG_MIXER,    120 },
+        { SORT_ORDER_CFG_SPEAKER,  130 },
+        { SORT_ORDER_CFG_LEDS,     140 },
+        { SORT_ORDER_CFG_CLOCK,    150 },
+        { SORT_ORDER_CFG_CARTROM,  210 },
+        { SORT_ORDER_CFG_MEM,      210 },
+        { SORT_ORDER_CFG_TURBO,    220 },
+        { SORT_ORDER_CFG_TWEAKS,   230 },
+        { SORT_ORDER_CFG_POWER,    240 },
+        { SORT_ORDER_CFG_USERIF,   310 },
+        { SORT_ORDER_CFG_SIDSKT,   501 },
+        { SORT_ORDER_CFG_SIDADDR,  502 },
+        { SORT_ORDER_CFG_ULTISID,  503 },
+        { SORT_ORDER_CFG_SIDREP,   510 },
+        { SORT_ORDER_CFG_SIDREP+1, 511 },
+        { SORT_ORDER_CFG_SIDPLAY,  520 },
+        { SORT_ORDER_CFG_DRIVE_A,  610 },
+        { SORT_ORDER_CFG_DRIVE_B,  611 },
+        { SORT_ORDER_CFG_SOFTIEC,  620 },
+        { SORT_ORDER_CFG_TAPE,     630 },
+        { SORT_ORDER_CFG_PRINTER,  640 },
+        { SORT_ORDER_CFG_MODEM,    650 },
+        { SORT_ORDER_CFG_JOYSTICK, 660 },
+        { SORT_ORDER_CFG_ETH,      710 },
+        { SORT_ORDER_CFG_WIFI,     720 },
+        { SORT_ORDER_CFG_SERVICES, 730 },
+        { SORT_ORDER_CFG_STREAMS,  740 },
+    };
+    if (interfaceStyle()->grouped_settings) {
+        return order;
+    }
+    for (unsigned int i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
+        if (table[i].c64u == order) {
+            return table[i].ultimate;
+        }
+    }
+    return order;
+}
 
 class BrowsableConfigStore: public Browsable
 {
     ConfigStore *store;
-#if COMMERCIAL
     const char *alias;
-#endif
     IndexedList<Browsable *> children;
     public:
     BrowsableConfigStore(ConfigStore *s) :
             children(4, NULL)
     {
         store = s;
-#if COMMERCIAL
         alias = NULL;
-#endif
     }
-#if COMMERCIAL
     void setAlias(const char *a)
     {
         alias = a;
     }
-#endif
     ~BrowsableConfigStore()
     {
         for (int i = 0; i < children.get_elements(); i++) {
@@ -221,17 +258,15 @@ class BrowsableConfigStore: public Browsable
 
     const char *getName()
     {
-#if COMMERCIAL
         if (alias) {
             return alias;
         }
-#endif
         return store->get_alt_store_name();
     }
 
     int getSortOrder()
     {
-        return store->get_sort_order();
+        return config_sort_order(store->get_sort_order());
     }
 
     void event(int code)
@@ -253,25 +288,19 @@ class BrowsableConfigStore: public Browsable
 class BrowsableConfigGroup: public Browsable
 {
     ConfigGroup *group;
-#if COMMERCIAL
     const char *alias;
-#endif
     IndexedList<Browsable *> children;
     public:
     BrowsableConfigGroup(ConfigGroup *g) :
             children(4, NULL)
     {
         group = g;
-#if COMMERCIAL
         alias = NULL;
-#endif
     }
-#if COMMERCIAL
     void setAlias(const char *a)
     {
         alias = a;
     }
-#endif
     ~BrowsableConfigGroup()
     {
         for (int i = 0; i < children.get_elements(); i++) {
@@ -293,17 +322,15 @@ class BrowsableConfigGroup: public Browsable
 
     const char *getName()
     {
-#if COMMERCIAL
         if (alias) {
             return alias;
         }
-#endif
         return group->getName();
     }
 
     int getSortOrder()
     {
-        return group->getOrder();
+        return config_sort_order(group->getOrder());
     }
 
     void event(int code)
@@ -354,8 +381,7 @@ public:
 
     IndexedList<Browsable *> *getSubItems(int &error)
     {
-        if (children.get_elements() == 0) {
-#if COMMERCIAL
+        if (children.get_elements() == 0 && interfaceStyle()->grouped_settings) {
             children.append(new BrowsableHeader("Video Settings", SORT_ORDER_HDR_VIDEO));
             children.append(new BrowsableHeader("Audio Settings", SORT_ORDER_HDR_AUDIO));
             children.append(new BrowsableHeader("System Settings", SORT_ORDER_HDR_SYSTEM));
@@ -382,20 +408,21 @@ public:
                 bg->setAlias(config_page_alias((*groupList)[i]->getName()));
                 children.append(bg);
             }
-#else
-            children.append(new BrowsableHeader("-- Audio / Video --", SORT_ORDER_HDR_AUVID));
-            children.append(new BrowsableHeader("-- System Setup --", SORT_ORDER_HDR_C64));
-            children.append(new BrowsableHeader("-- User Interface --", SORT_ORDER_HDR_USERIF));
-            children.append(new BrowsableHeader("-- SID Related --", SORT_ORDER_HDR_SID));
-            children.append(new BrowsableHeader("-- Peripherals --", SORT_ORDER_HDR_PERIPH));
-            children.append(new BrowsableHeader("-- Network --", SORT_ORDER_HDR_NETWORK));
+            children.sort(Browsable::compare_sortorder);
+        } else if (children.get_elements() == 0) {
+            children.append(new BrowsableHeader("-- Audio / Video --", ULT_SORT_ORDER_HDR_AUVID));
+            children.append(new BrowsableHeader("-- System Setup --", ULT_SORT_ORDER_HDR_C64));
+            children.append(new BrowsableHeader("-- User Interface --", ULT_SORT_ORDER_HDR_USERIF));
+            children.append(new BrowsableHeader("-- SID Related --", ULT_SORT_ORDER_HDR_SID));
+            children.append(new BrowsableHeader("-- Peripherals --", ULT_SORT_ORDER_HDR_PERIPH));
+            children.append(new BrowsableHeader("-- Network --", ULT_SORT_ORDER_HDR_NETWORK));
             // children.append(new BrowsableHeader("-- Miscellaneous --", SORT_ORDER_HDR_MISC));
 
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_C64-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_USERIF-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_SID-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_PERIPH-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_NETWORK-1));
+            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_C64-1));
+            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_USERIF-1));
+            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_SID-1));
+            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_PERIPH-1));
+            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_NETWORK-1));
             // children.append(new BrowsableHeader("", SORT_ORDER_HDR_MISC-1));
 
             IndexedList<ConfigStore *> *storeList = ConfigManager::getConfigManager()->getStores();
@@ -409,7 +436,6 @@ public:
             for (int i = 0; i < groupList->get_elements(); i++) {
                 children.append(new BrowsableConfigGroup((*groupList)[i]));
             }
-#endif
             children.sort(Browsable::compare_sortorder);
         }
         return &children;

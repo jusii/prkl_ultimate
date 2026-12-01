@@ -10,6 +10,7 @@ extern "C" {
 #include "dump_hex.h"
 #include "u64.h"
 #include "c64.h"
+#include "product.h"
 
 BlockDevice_Flash::BlockDevice_Flash(Flash *flash)
 {
@@ -131,6 +132,14 @@ DRESULT BlockDevice_Flash::ioctl(uint8_t command, void *data)
     return RES_OK;
 }
 
+// The flash disk is described in the words of the interface style
+class FlashDiskDevice : public FileDevice
+{
+public:
+    FlashDiskDevice(BlockDevice *b) : FileDevice(b, "Flash", "Flash Disk") { }
+    const char *get_display_name(void) { return interfaceStyle()->flash_name; }
+};
+
 BlockDevice *flashdisk_blk;
 FileDevice *flashdisk_node;
 
@@ -169,11 +178,7 @@ void init_flash_disk(void)
 
     flashdisk_blk = new BlockDevice_Flash(flash);
 
-#if COMMERCIAL
-    flashdisk_node = new FileDevice(flashdisk_blk, "Flash", "Internal Memory");
-#else
-    flashdisk_node = new FileDevice(flashdisk_blk, "Flash", "Flash Disk");
-#endif
+    flashdisk_node = new FlashDiskDevice(flashdisk_blk);
     flashdisk_node->attach_disk(flash->get_sector_size(0));
     int a = flashdisk_node->probe();
     if (a < 1) {

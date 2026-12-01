@@ -9,6 +9,7 @@
 #define USERINTERFACE_BROWSABLE_ROOT_H_
 
 #include "browsable.h"
+#include "product.h"
 #include "filemanager.h"
 #include "filetypes.h"
 #include "x00_wrapper.h"
@@ -258,11 +259,7 @@ public:
             char sel = getSelection() ? '\x13' : ' ';
             if (info->is_directory()) {
                 extra = squeezeToDisplayString(info->lfname, tmp_buffer, display_space, squeeze_option);
-#if COMMERCIAL
-                sprintf(buffer, "%#s\eC DIR%c", display_space + extra, tmp_buffer, sel);
-#else
-                sprintf(buffer, "%#s\eJ DIR%c", display_space + extra, tmp_buffer, sel);
-#endif
+                sprintf(buffer, interfaceStyle()->dir_entry_format, display_space + extra, tmp_buffer, sel);
             } else if (info->attrib & AM_VOL) {
                 extra = squeezeToDisplayString(info->lfname, tmp_buffer, display_space, squeeze_option);
                 sprintf(buffer, "\eR%#s\er VOLUME", display_space + extra, tmp_buffer);

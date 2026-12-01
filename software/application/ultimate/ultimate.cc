@@ -34,7 +34,7 @@
 #include "keyboard_usb.h"
 #include "i2c_drv.h"
 #include "product.h"
-#if COMMERCIAL
+#if U64 == 2
 #include "main_menu.h"
 #endif
 
@@ -45,6 +45,32 @@ bool connectedToU64 = false;
 
 static TreeBrowser *root_tree_browser;
 static TreeBrowser *root_tree_browser_overlay;
+
+// Gives a user interface its start screen: the launcher in the C64U interface
+// style, the file browser in the Ultimate style. Returns the file browser.
+static TreeBrowser *attach_start_screen(UserInterface *ui, GenericHost *host)
+{
+    TreeBrowser *browser;
+#if U64 == 2
+    if (interfaceStyle()->launcher) {
+        MainMenu *mainMenu = new MainMenu(ui);
+        ui->activate_uiobject(mainMenu); // root of all evil!
+        ui->init(host);
+        browser = mainMenu->getFileBrowser();
+    } else
+#endif
+    {
+        Browsable *root = new BrowsableRoot();
+        browser = new TreeBrowser(ui, root);
+        ui->activate_uiobject(browser); // root of all evil!
+        ui->init(host);
+    }
+    if(ui->cfg->get_value(CFG_USERIF_START_HOME)) {
+        new HomeDirectory(ui, browser);
+        // will clean itself up
+    }
+    return browser;
+}
 
 StreamMenu *root_menu;
 Overlay *overlay;
@@ -97,6 +123,10 @@ extern "C" void ultimate_main(void *a)
 	InitFunction :: executeAll();
     custom_outbyte = syslog.init(syslog_bufsize) ? outbyte_log_syslog : outbyte_log;
    
+#if U64 == 2
+    printf("Board register: %b (%s board), light board %s\n", U64II_BLACKBOARD,
+            isCommodoreBoard() ? "Commodore" : "Gideon", hasBlingBoard() ? "installed" : "absent");
+#endif
     printf("%s ", rtc.get_long_date(time_buffer, 32));
     printf("%s\n", rtc.get_time_string(time_buffer, 32));
 
@@ -138,20 +168,7 @@ extern "C" void ultimate_main(void *a)
 #if U64
     overlayUserInterface = new UserInterface(title, true);
 
-  #if COMMERCIAL
-    MainMenu *mainMenuOverlay = new MainMenu(overlayUserInterface);
-    overlayUserInterface->activate_uiobject(mainMenuOverlay); // root of all evil!
-    overlayUserInterface->init(overlay);
-  #else
-    Browsable *root = new BrowsableRoot();
-    root_tree_browser_overlay = new TreeBrowser(overlayUserInterface, root);
-    overlayUserInterface->activate_uiobject(root_tree_browser_overlay); // root of all evil!
-    overlayUserInterface->init(overlay);
-    if(overlayUserInterface->cfg->get_value(CFG_USERIF_START_HOME)) {
-        new HomeDirectory(overlayUserInterface, root_tree_browser_overlay);
-        // will clean itself up
-    }
-  #endif
+    root_tree_browser_overlay = attach_start_screen(overlayUserInterface, overlay);
 
 #endif
 
@@ -159,20 +176,7 @@ extern "C" void ultimate_main(void *a)
     if(c64) {
         c64UserInterface = new UserInterface(title, true);
         // Instantiate and attach the root tree browser
-#if COMMERCIAL
-        MainMenu *mainMenu = new MainMenu(c64UserInterface);
-        c64UserInterface->activate_uiobject(mainMenu); // root of all evil!
-        c64UserInterface->init(c64);
-#else
-        Browsable *root = new BrowsableRoot();
-        root_tree_browser = new TreeBrowser(c64UserInterface, root);
-        c64UserInterface->activate_uiobject(root_tree_browser); // root of all evil!
-        c64UserInterface->init(c64);
-        if(c64UserInterface->cfg->get_value(CFG_USERIF_START_HOME)) {
-            new HomeDirectory(c64UserInterface, root_tree_browser);
-            // will clean itself up
-        }
-#endif
+        root_tree_browser = attach_start_screen(c64UserInterface, c64);
     }
 
     printf("All linked modules have been initialized and are now running.\n");

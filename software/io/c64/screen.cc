@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "product.h"
 #include <string.h>
 #include <stdarg.h>
 #include "small_printf.h"
@@ -471,18 +472,20 @@ void Window :: output_length(const char *string, int len)
 
 void Window :: draw_border(void)
 {
+    // Rounded corners belong to the C64U interface style
+    bool rounded = interfaceStyle()->rounded_corners;
     parent->move_cursor(offset_x, offset_y);
     parent->set_color(1);
-    parent->output(BORD_LOWER_RIGHT_CORNER);
+    parent->output(rounded ? CHR_ROUNDED_LOWER_RIGHT : BORD_LOWER_RIGHT_CORNER);
     parent->set_color(15);
     parent->repeat(CHR_HORIZONTAL_LINE, window_x-2);
-    parent->output(BORD_LOWER_LEFT_CORNER);
+    parent->output(rounded ? CHR_ROUNDED_LOWER_LEFT : BORD_LOWER_LEFT_CORNER);
     
     parent->move_cursor(offset_x, offset_y + window_y - 1);
-    parent->output(BORD_UPPER_RIGHT_CORNER);
+    parent->output(rounded ? CHR_ROUNDED_UPPER_RIGHT : BORD_UPPER_RIGHT_CORNER);
     parent->repeat(CHR_HORIZONTAL_LINE, window_x-2);
     parent->set_color(12);
-    parent->output(BORD_UPPER_LEFT_CORNER);
+    parent->output(rounded ? CHR_ROUNDED_UPPER_LEFT : BORD_UPPER_LEFT_CORNER);
 
     parent->set_color(15);
     for(int i=1;i<window_y-1;i++) {

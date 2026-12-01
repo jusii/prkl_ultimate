@@ -6,6 +6,7 @@
  */
 
 #include "c64.h"
+#include "product.h"
 #include "x00_wrapper.h"
 #include "pattern.h"
 #include "c64_crt.h"
@@ -96,11 +97,7 @@ C64_Subsys::C64_Subsys(C64 *machine)  : SubSystem(SUBSYSID_C64)
 	fm = FileManager :: getFileManager();
 	taskHandle = 0;
 
-#if COMMERCIAL
-	taskCategory = TasksCollection :: getCategory("Power & Reset", SORT_ORDER_C64);
-#else
-	taskCategory = TasksCollection :: getCategory("C64 Machine", SORT_ORDER_C64);
-#endif
+	taskCategory = TasksCollection :: getCategory("C64 Machine", SORT_ORDER_C64); // renamed for the interface style below
 }
 
 C64_Subsys::~C64_Subsys() {
@@ -112,6 +109,8 @@ C64_Subsys::~C64_Subsys() {
 
 void C64_Subsys :: create_task_items(void)
 {
+    // The interface style is not known yet when the category is made
+    taskCategory->setName(interfaceStyle()->machine_tasks);
     myActions.reset    = new Action("Reset C64", SUBSYSID_C64, MENU_C64_RESET);
     myActions.reboot   = new Action("Reboot C64", SUBSYSID_C64, MENU_C64_REBOOT);
     myActions.clearmem = new Action("Reboot (Clr Mem)", SUBSYSID_C64, MENU_C64_CLEARMEM);

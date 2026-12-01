@@ -425,11 +425,9 @@ void ContextMenu :: redraw()
 
 void ContextMenu :: draw()
 {
-#if COMMERCIAL
 	if (!window) {
 		return;
 	}
-#endif
 	if ((item_index - first) >= window->get_size_y()) {
 		first = item_index - window->get_size_y() + 1;
 	} else if (item_index < first) {

@@ -2,6 +2,7 @@ extern "C" {
     #include "small_printf.h"
 }
 #include "userinterface.h"
+#include "product.h"
 #include <stdlib.h>
 #include <string.h>
 #include "mystring.h" // my string class
@@ -200,24 +201,11 @@ void ConfigBrowser :: on_exit(void)
     }
 }
 
-static const char *helptext_ult =
-        "Setup Menu Help\n\n"
-        "Cursor Keys:Up/Left/Down/Right\n"
-        "  (Up/Down) Selection up/down\n"
-        "  (Left)    Go one level up\n"
-        "            leave directory or disk\n"
-        "  (Right)   Enter selected item\n\n"
-        "SPACE /     Select / change item\n"
-        "  RETURN\n"
-        "+ / -       Increase/Decrease value\n"
-        "F1          Page Up\n"
-        "F7          Page Down\n"
-        "F3          Show this help text\n"
-        "RUN/STOP:   Exit\n";
+// The first lines and the function keys of the help come from the interface style
+static const char *helptext_title =
+        "Setup Menu Help\n\n";
 
-static const char *helptext_wasd =
-        "Setup Menu Help\n\n"
-        "WASD:       Up/Left/Down/Right\n"
+static const char *helptext_keys =
         "Cursor Keys:Up/Left/Down/Right\n"
         "  (Up/Down) Selection up/down\n"
         "  (Left)    Go one level up\n"
@@ -225,10 +213,9 @@ static const char *helptext_wasd =
         "  (Right)   Enter selected item\n\n"
         "SPACE /     Select / change item\n"
         "  RETURN\n"
-        "+ / -       Increase/Decrease value\n"
-        "F3          Page Up\n"
-        "F5          Page Down\n"
-        "F7          Show this help text\n"
+        "+ / -       Increase/Decrease value\n";
+
+static const char *helptext_exit =
         "RUN/STOP:   Exit\n";
 
 int ConfigBrowser :: handle_key(int c)
@@ -269,11 +256,14 @@ int ConfigBrowser :: handle_key(int c)
         case KEY_HELP:
             reset_quick_seek();
             state->refresh = true;
-#if COMMERCIAL
-            user_interface->run_editor(helptext_wasd, strlen(helptext_wasd));
-#else
-            user_interface->run_editor(helptext_ult, strlen(helptext_ult));
-#endif
+            {
+                mstring helptext(helptext_title);
+                helptext += interfaceStyle()->help_settings_nav;
+                helptext += helptext_keys;
+                helptext += interfaceStyle()->help_settings_keys;
+                helptext += helptext_exit;
+                user_interface->run_editor(helptext.c_str(), helptext.length());
+            }
             break;
         case KEY_CTRL_I:
             ret = swap_interface_type(user_interface);

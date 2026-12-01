@@ -195,17 +195,9 @@ void MainMenu :: redraw()
     draw();
     screen->move_cursor(0, screen->get_size_y()-1);
     if (user_interface->navmode == 0) {
-#if COMMERCIAL
         screen->output("\e1 CRSR+TYPE to NAV F3/F5=PGUP/DN F7=HELP");
-#else
-        screen->output("\e1 CRSR+TYPE to NAV F1/F7=PGUP/DN F3=HELP");
-#endif
     } else {
-#if COMMERCIAL
         screen->output("\e1 <-Back WASD=Nav F1=Opt F3/5=Pg F7=Help");
-#else
-        screen->output("\e1 WASD=NAV F5=MENU F1/F7=PGUP/DN F3=HELP");
-#endif
     }
     context_state = e_active;
 }

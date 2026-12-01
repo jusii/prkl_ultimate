@@ -2,6 +2,7 @@
 #define FILESYSTEM_FTP_H
 
 #include "file_system.h"
+#include "product.h"
 #include "filemanager.h"
 #include "filetypes.h"
 #include "cached_tree_node.h"
@@ -41,11 +42,7 @@ public:
     }
 
     void getDisplayString(char *buffer, int width, UserInterface *ui) {
-#if COMMERCIAL
-        sprintf(buffer, "%8s%#s \e\x0d%s", "FTP", width-18, "Remote FTP Servers", "Ready");
-#else
-        sprintf(buffer, "%8s%#s \e\x0d%s", "Ftp", width-18, "Remote FTP Servers", "Ready");
-#endif
+        sprintf(buffer, "%8s%#s \e\x0d%s", interfaceStyle()->ftp_name, width-18, "Remote FTP Servers", "Ready");
     }
 
     void fetch_context_items(IndexedList<Action *>&items) {

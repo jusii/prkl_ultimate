@@ -53,9 +53,9 @@ AssemblySearch :: ~AssemblySearch()
 void AssemblySearch :: init(Screen *screen, Keyboard *k) // call on root!
 {
 	this->screen = screen;
-#if COMMERCIAL
-	draw_help_footer();
-#endif
+	if (interfaceStyle()->search_footer) {
+		draw_help_footer();
+	}
 	window = new Window(screen, (screen->get_size_x() - 40) >> 1, 2, 40, screen->get_size_y()-3);
 	window->draw_border();
 	keyb = k;

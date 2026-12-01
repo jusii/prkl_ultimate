@@ -1,4 +1,5 @@
 #include "userinterface.h"
+#include "product.h"
 #include <stdio.h>
 #include <malloc.h>
 
@@ -62,8 +63,8 @@ int swap_interface_type(UserInterface *ui)
 
 extern "C" void u64_dispatch_usb_hid_status_refresh(void) __attribute__((weak));
 
-/* Help */
-static const char *helptext =
+/* Help. The function keys and the name of the search come from the interface style. */
+static const char *helptext_navigation =
         "WASD:       Up/Left/Down/Right\n"
         "Cursor Keys:Up/Left/Down/Right\n"
         "  (Up/Down) Selection up/down\n"
@@ -78,28 +79,17 @@ static const char *helptext =
         "  Wheel:    Move selection\n"
         "  Left:     Activate\n"
         "  Right:    Leave menu / Back\n"
-        "\n"
-#if COMMERCIAL
-        "F1:         Action Menu\n"
-        "F3:         Page up\n"
-        "F5:         Page down\n"
-        "F7:         Help\n"
-#else
-        "F1:         Page up\n"
-        "F3:         Help\n"
-        "F5:         Action Menu\n"
-        "F7:         Page down\n"
-#endif
+        "\n";
+
+static const char *helptext_f2_f4 =
         "\n"
         "F2:         Enter Advanced Settings\n"
     #ifndef RECOVERYAPP
         "F4:         Show System Information\n"
-#if COMMERCIAL
-        "F6:         " BRAND_SEARCH_TITLE "\n"
-#else
-        "F6:         Search Assembly64\n"
-#endif
     #endif
+        ;
+
+static const char *helptext_rest =
         "\n"
         "SPACE:      Select file / directory\n"
         "C= A:       Select all\n"
@@ -124,8 +114,6 @@ static const char *helptext =
         "            cursors are enabled,\n"
         "            type with SHIFT pressed.\n"
         "\n"  
-    #ifndef RECOVERYAPP
-    #endif
         "C= L:       Show Debug Log\n"
 #if U64 == 2
         "\nOutside menus the machine can be\n"
@@ -135,8 +123,13 @@ static const char *helptext =
 		"\nRUN/STOP to close this window.";
 
 /* Configuration */
-#if COMMERCIAL
-static       char *colors[] = { BRAND_SCHEME_NAMES };
+#if U64 == 2
+// One list for both interface styles. The first six are the schemes of the
+// C64 Ultimate and keep their numbers; Gideon's blue comes after them.
+static       char *colors[] = { BRAND_SCHEME_NAMES, "Standard Blue" };
+#define SCHEME_ULTIMATE_BLACK 1
+#define SCHEME_C128           5
+#define SCHEME_STANDARD_BLUE  6
 #else
 static       char *colors[] = { "Standard Blue", "Ultimate Black", "C128 Style"  };
 #endif
@@ -146,26 +139,23 @@ static const char *itype[]      = { "Freeze", "Overlay on HDMI" };
 static const char *cfg_save[]   = { "No", "Ask", "Yes" };
 static const char *navstyles[] = { "Quick Search", "WASD Cursors" };
 static const char *off_on[]    = { "Off", "On" };
+static const char *styles[]    = { "Auto", "Ultimate", "C64U" };
 
 struct t_cfg_definition user_if_config[] = {
 #if U64
     { CFG_USERIF_ITYPE,      CFG_TYPE_ENUM,   "Interface Type",       "%s", itype,   0,  1, 0 },
 #endif
-#if COMMERCIAL && !RECOVERYAPP
-    { CFG_USERIF_NAVIGATION, CFG_TYPE_ENUM,   "Navigation Style",     "%s", navstyles, 0,  1, 1 },
-    { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", (const char**)colors,  0,  5, 0 },
-#elif COMMERCIAL
+#if U64 == 2
+    // The defaults of these two are Gideon's; set_board_defaults() changes them on a Commodore board
     { CFG_USERIF_NAVIGATION, CFG_TYPE_ENUM,   "Navigation Style",     "%s", navstyles, 0,  1, 0 },
-    { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", (const char**)colors,  0,  5, 1 },
+    { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", (const char**)colors,  0,  6, SCHEME_ULTIMATE_BLACK },
 #else
     { CFG_USERIF_NAVIGATION, CFG_TYPE_ENUM,   "Navigation Style",     "%s", navstyles, 0,  1, 0 },
     { CFG_USERIF_COLORSCHEME,CFG_TYPE_ENUM,   "Color Scheme",         "%s", (const char**)colors,  0,  2, 1 },
 #endif
 //    { CFG_USERIF_WORDWRAP,   CFG_TYPE_ENUM,   "Wordwrap text viewer", "%s", en_dis,  0,  1, 1 },
 
-#ifndef COMMERCIAL
     { CFG_USERIF_START_HOME, CFG_TYPE_ENUM,   "Enter Home on Startup", "%s", en_dis, 0,  1, 0 },
-#endif
     { CFG_USERIF_HOME_DIR,   CFG_TYPE_STRING, "Home Directory",        "%s", NULL, 0, 31, (int)"" },
 
     { CFG_USERIF_CFG_SAVE,   CFG_TYPE_ENUM,   "Auto Save Config",      "%s", cfg_save, 0, 2, 1 },
@@ -175,11 +165,30 @@ struct t_cfg_definition user_if_config[] = {
     { 0xFE, CFG_TYPE_SEP, "Temp Folder", "", NULL, 0, 0, 0 },
     { CFG_USERIF_TEMP_AUTO_CLEANUP, CFG_TYPE_ENUM, "Temp Auto Cleanup", "%s", en_dis, 0, 1, 1 },
     { CFG_USERIF_TEMP_USE_CACHE_SUBFOLDER, CFG_TYPE_ENUM, "Temp Subfolders", "%s", en_dis, 0, 1, 1 },
-#if COMMERCIAL
+#if U64 == 2
     { CFG_USERIF_PRKL_BANNER, CFG_TYPE_ENUM,   "Prkl Banner Hotkeys",   "%s", off_on, 0, 1, 1 },
+#endif
+#if U64 == 2
+    { 0xFE, CFG_TYPE_SEP, "", "", NULL, 0, 0, 0 },
+    { 0xFE, CFG_TYPE_SEP, "Look and Keys (after a reboot)", "", NULL, 0, 0, 0 },
+    { CFG_USERIF_STYLE,      CFG_TYPE_ENUM,   "Interface Style",       "%s", styles, 0, 2, INTERFACE_STYLE_AUTO },
 #endif
     { CFG_TYPE_END,           CFG_TYPE_END,    "", "", NULL, 0, 0, 0 }         
 };
+
+#if U64 == 2
+// The defaults follow the board, whatever the interface style
+static void set_board_defaults(void)
+{
+#ifndef RECOVERYAPP
+    if (!isCommodoreBoard()) {
+        return;
+    }
+    cfg_set_default(user_if_config, CFG_USERIF_NAVIGATION, 1);
+    cfg_set_default(user_if_config, CFG_USERIF_COLORSCHEME, 0);
+#endif
+}
+#endif
 
 UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
 {
@@ -205,8 +214,16 @@ UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
     logo_color[1] = 2;
     customize();
 
+#if U64 == 2
+    set_board_defaults();
+#endif
     register_store(CFG_USERIF_STORE_ID, "User Interface Settings", user_if_config);
     cfg->set_sort_order(SORT_ORDER_CFG_USERIF);
+#if U64 == 2
+    // Read once: the first user interface is made at start-up, and a changed
+    // setting is not looked at again until the next start.
+    setInterfaceStyle(cfg->get_value(CFG_USERIF_STYLE));
+#endif
     effectuate_registered_settings();
 }
 
@@ -255,16 +272,40 @@ typedef struct {
     int config;
 } t_scheme_colors;
 
-#if COMMERCIAL
+#if U64 == 2
 t_scheme_colors schemes[] = {
     { 6, 14,  1, 1, 14, 1,  6,  6, 7 },
-    { 0,  0, 12, 1, 6,  0, 12,  6, 7 },
+    { 0,  0, 12, 1, 6,  0, 12,  6, 7 }, // the status colour follows the interface style
     { 6, 14,  1, 0, 14, 0,  6,  6, 7 },
     { 6, 14, 15, 1, 14, 0,  6,  6, 7 },
     { 6, 14,  0, 1, 14, 0,  6,  6, 7 },
-    { 13,11, 15,13, 0,  1, 15, 12, 7 },
+    { 13,11, 15,13, 0,  1, 15, 12, 7 }, // selected_rev follows the interface style
+    { 14, 6, 14, 1, 6,  0, 12, 12, 7 }, // Standard Blue
 };
-#define SCHEME_TELNET 1 // for telnet always use black
+static const t_scheme_colors scheme_telnet = { 0,  0, 15,13, 0,  0, 15, 12, 7 }; // Ultimate style
+static bool c128_rev_from_file = false; // branding.json set selected_rev of the 128 scheme
+
+// The scheme as the current interface style shows it
+static t_scheme_colors styled_scheme(int index, bool telnet)
+{
+    const InterfaceStyle *style = interfaceStyle();
+    if (telnet && style->own_telnet_scheme) {
+        return scheme_telnet;
+    }
+    if (telnet) {
+        index = SCHEME_ULTIMATE_BLACK; // for telnet always use black
+    }
+    if (index < 0 || index >= (int)(sizeof(schemes) / sizeof(schemes[0]))) {
+        index = 0;
+    }
+    t_scheme_colors s = schemes[index];
+    if (index == SCHEME_ULTIMATE_BLACK) {
+        s.status = style->black_status_color;
+    } else if (index == SCHEME_C128 && !c128_rev_from_file) {
+        s.selected_rev = style->c128_selected_rev;
+    }
+    return s;
+}
 #else
 t_scheme_colors schemes[] = {
     { 14, 6, 14, 1, 6,  0, 12, 12, 7 },
@@ -277,7 +318,14 @@ t_scheme_colors schemes[] = {
 
 void UserInterface :: effectuate_settings(void)
 {
+#if U64 == 2
 #ifdef KICKSTART
+    const t_scheme_colors styled = styled_scheme(interfaceStyle()->loader_scheme, false);
+#else
+    const t_scheme_colors styled = styled_scheme(cfg->get_value(CFG_USERIF_COLORSCHEME), !logo); // for telnet always use something useful
+#endif
+    const t_scheme_colors *scheme = &styled;
+#elif defined(KICKSTART)
     const t_scheme_colors *scheme = &schemes[0];
 #else
     const t_scheme_colors *scheme = logo ? &schemes[cfg->get_value(CFG_USERIF_COLORSCHEME)] : &schemes[SCHEME_TELNET]; // for telnet always use something useful
@@ -298,7 +346,7 @@ void UserInterface :: effectuate_settings(void)
     config_save  = cfg->get_value(CFG_USERIF_CFG_SAVE);
     filename_overflow_squeeze = cfg->get_value(CFG_USERIF_FILENAME_OVERFLOW_SQUEEZE);
     navmode      = cfg->get_value(CFG_USERIF_NAVIGATION);
-#if COMMERCIAL
+#if U64 == 2
     prkl_banner_hotkeys = cfg->get_value(CFG_USERIF_PRKL_BANNER) != 0;
 #else
     prkl_banner_hotkeys = false;
@@ -714,8 +762,7 @@ void UserInterface :: set_screen_title()
     int width = screen->get_size_x();
     int height = screen->get_size_y();
 
-#if COMMERCIAL
-    if (logo) {
+    if (logo && interfaceStyle()->logo_title) {
         screen->clear();
         char color_code[3] = "\e6";
         color_code[1] = logo_color[0];
@@ -755,7 +802,6 @@ void UserInterface :: set_screen_title()
         }
         return;
     }
-#endif
     int len = title.length();
     int hpos = (width - len) / 2;
 
@@ -980,27 +1026,23 @@ int UserInterface :: keymapper(int c, keymap_options_t map)
             }
         }
     }
-#if COMMERCIAL
+    const char *layout = interfaceStyle()->function_keys; // F1, F3, F5, F7
+    char action = 0;
     switch(c) {
-    case KEY_F1: c = KEY_TASKS; break;
-    case KEY_F3: c = KEY_PAGEUP; break;
-    case KEY_F5: c = KEY_PAGEDOWN; break;
-    case KEY_F7: c = KEY_HELP; break;
+    case KEY_F1: action = layout[0]; break;
+    case KEY_F3: action = layout[1]; break;
+    case KEY_F5: action = layout[2]; break;
+    case KEY_F7: action = layout[3]; break;
     case KEY_F2: c = KEY_CONFIG; break;
     case KEY_F4: c = KEY_SYSINFO; break;
     case KEY_F6: c = KEY_SEARCH; break;
     }
-#else
-    switch(c) {
-    case KEY_F1: c = KEY_PAGEUP; break;
-    case KEY_F3: c = KEY_HELP; break;
-    case KEY_F5: c = KEY_TASKS; break;
-    case KEY_F7: c = KEY_PAGEDOWN; break;
-    case KEY_F2: c = KEY_CONFIG; break;
-    case KEY_F4: c = KEY_SYSINFO; break;
-    case KEY_F6: c = KEY_SEARCH; break;
+    switch(action) {
+    case 'T': c = KEY_TASKS; break;
+    case 'U': c = KEY_PAGEUP; break;
+    case 'D': c = KEY_PAGEDOWN; break;
+    case 'H': c = KEY_HELP; break;
     }
-#endif
     return c;
 }
 
@@ -1019,7 +1061,17 @@ const char *UserInterface :: function_key_for(int action) const
 
 void UserInterface :: help()
 {
-    run_editor(helptext, strlen(helptext));
+    const InterfaceStyle *style = interfaceStyle();
+    mstring helptext(helptext_navigation);
+    helptext += style->help_function_keys;
+    helptext += helptext_f2_f4;
+#ifndef RECOVERYAPP
+    helptext += "F6:         ";
+    helptext += style->help_search;
+    helptext += "\n";
+#endif
+    helptext += helptext_rest;
+    run_editor(helptext.c_str(), helptext.length());
 }
 
 #define JSON_GET(j, name) \
@@ -1124,8 +1176,12 @@ void UserInterface :: customize()
     // The file is user supplied: never take more entries than the tables hold
     const int max_titles  = sizeof(logo_title) / sizeof(logo_title[0]);
     const int max_colors  = sizeof(logo_color) / sizeof(logo_color[0]);
+#if U64 == 2
+    const int max_schemes = SCHEME_STANDARD_BLUE; // the six schemes the file could always set
+#else
     const int max_schemes = (sizeof(schemes) / sizeof(schemes[0]) < sizeof(colors) / sizeof(colors[0])) ?
                             (sizeof(schemes) / sizeof(schemes[0])) : (sizeof(colors) / sizeof(colors[0]));
+#endif
 
     for (int i=0;(l && (i < l->get_num_elements()) && (i < max_titles));i++) {
         JSON* e = (*l)[i];
@@ -1159,6 +1215,11 @@ void UserInterface :: customize()
                 JSON_GET_INTEGER(e, "selected",     schemes[i].selected,     0xf);
                 JSON_GET_INTEGER(e, "selected_bg",  schemes[i].selected_bg,  0xf);
                 JSON_GET_INTEGER(e, "selected_rev", schemes[i].selected_rev, 0xf);
+#if U64 == 2
+                if (i == SCHEME_C128 && JSON_GET(e, "selected_rev")) {
+                    c128_rev_from_file = true;
+                }
+#endif
 
                 // fg/bg must not be identical, otherwise use defaults
                 if (schemes[i].background == schemes[i].foreground) {

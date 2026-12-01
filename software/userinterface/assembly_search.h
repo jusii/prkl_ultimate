@@ -2,6 +2,7 @@
 #define ASSEMBLY_SEARCH_H
 
 #include "tree_browser.h"
+#include "product.h"
 #include "tree_browser_state.h"
 #include "browsable_field.h"
 #include "context_menu.h"
@@ -114,15 +115,15 @@ public:
                 }
             }
             children.append(new BrowsableStatic(""));
-#if COMMERCIAL
-            children.append(new BrowsableQueryField("$", NULL));
-            children.append(new BrowsableStatic(""));
-            children.append(new BrowsableStatic("You agree you have a necessary license"));
-            children.append(new BrowsableStatic("or rights to download any software."));
-#else
-            children.append(new BrowsableStatic(""));
-            children.append(new BrowsableQueryField("$", NULL));
-#endif
+            if (interfaceStyle()->search_licence_notice) {
+                children.append(new BrowsableQueryField("$", NULL));
+                children.append(new BrowsableStatic(""));
+                children.append(new BrowsableStatic("You agree you have a necessary license"));
+                children.append(new BrowsableStatic("or rights to download any software."));
+            } else {
+                children.append(new BrowsableStatic(""));
+                children.append(new BrowsableQueryField("$", NULL));
+            }
         }
         return &children;
     }
@@ -318,9 +319,7 @@ public:
     BrowsableAssemblyRoot *getRoot(int selection);
 
     void create_task_items(void) {
-#ifndef COMMERCIAL
         taskItemCategory->append(new Action("New Search", S_OpenSearch, 0, 0));
-#endif
     }
 };
 
