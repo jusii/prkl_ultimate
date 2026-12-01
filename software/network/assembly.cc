@@ -3,23 +3,20 @@
 #include "netdb.h"
 #include "pattern.h"
 #include "u64.h"
+#include "product.h"
 
 #include "lwip/ip_addr.h"
 
-// The service used when nothing else is selected: the one this flavour of
-// the firmware has always talked to.
-#if COMMERCIAL
-#define HOSTNAME      "commoserve.files.commodore.net"
-#define CLIENTID      "Commodore"
-#define SERVERNAME    "CommoServe"
-#else
-#define HOSTNAME      "hackerswithstyle.se"
-#define CLIENTID      "Spiffy"
-#define SERVERNAME    "Assembly 64"
-#endif
+// The service used when nothing else is selected: the one the firmware of
+// the board has always talked to.
+static SearchServer commodore_server = {
+    "CommoServe", "commoserve.files.commodore.net", ASSEMBLY_DEFAULT_PORT, "Commodore",
+    ASSEMBLY_URL_SEARCH, ASSEMBLY_URL_PATTERNS, ASSEMBLY_URL_ENTRIES, ASSEMBLY_URL_DOWNLOAD,
+    NULL
+};
 
-static SearchServer default_server = {
-    SERVERNAME, HOSTNAME, ASSEMBLY_DEFAULT_PORT, CLIENTID,
+static SearchServer assembly64_server = {
+    "Assembly 64", "hackerswithstyle.se", ASSEMBLY_DEFAULT_PORT, "Spiffy",
     ASSEMBLY_URL_SEARCH, ASSEMBLY_URL_PATTERNS, ASSEMBLY_URL_ENTRIES, ASSEMBLY_URL_DOWNLOAD,
     NULL
 };
@@ -28,18 +25,18 @@ Assembly assembly;
 
 Assembly :: Assembly()
 {
-    server = &default_server;
+    server = get_default_server();
     socket_fd = -1;
 }
 
 SearchServer *Assembly :: get_default_server(void)
 {
-    return &default_server;
+    return isCommodoreBoard() ? &commodore_server : &assembly64_server;
 }
 
 void Assembly :: select_server(SearchServer *s)
 {
-    server = s ? s : &default_server;
+    server = s ? s : get_default_server();
 }
 
 // Everything of a request after the request target
@@ -81,12 +78,6 @@ int Assembly :: connect_to_server(void)
     this->socket_fd = -1;
     InitReqMessage(&this->response);
     this->response.usedAsResponseFromServer = 1;
-
-#if U64==2 && !COMMERCIAL
-    if (!(U64II_BLACKBOARD & 1)) {
-        return -1;
-    }
-#endif
 
     // setup the connection
     memset((char *) &serv_addr, 0, sizeof(serv_addr));

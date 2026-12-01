@@ -85,7 +85,6 @@ int FileTypeD64 :: fetch_context_items(IndexedList<Action *> &list)
 
     if ((capabilities & CAPAB_DRIVE_1541_1) && can_mount) {
 
-#if COMMERCIAL
         // smart mount: check if new and last path are identical
         bool isSame = (node) && smartMountCheckPath(node->getPath());
         if (!isSame) {
@@ -96,7 +95,6 @@ int FileTypeD64 :: fetch_context_items(IndexedList<Action *> &list)
             list.append(new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64, ftype));
         }
         else
-#endif
         {
             list.append(new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64, ftype));
             if (machine->exists()) {
