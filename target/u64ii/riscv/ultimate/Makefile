@@ -8,8 +8,6 @@ MABI  ?= ilp32
 # The core has no divider: link libraries built without the M extension
 LIBMARCH ?= rv32i
 
-# COMMERCIAL=1 builds the C64 Ultimate firmware, COMMERCIAL=0 the stock one
-COMMERCIAL ?= 1
 # BRANDING=1 uses the Commodore names and logo in the user interface
 BRANDING ?= 0
 ifeq ($(BRANDING),1)
@@ -17,19 +15,13 @@ BRANDING_OPTIONS = -DBRANDING=1
 else
 BRANDING_OPTIONS =
 endif
-ifeq ($(COMMERCIAL),1)
-FLAVOUR_OPTIONS  = -DCOMMERCIAL=1
-FLAVOUR_LAUNCHER = main_menu.cc
-FLAVOUR_LEDS     = led_strip_c64u.cc bling_board.cc
-FLAVOUR_6502     =
-FLAVOUR_BIN      = raminit.bin characters.901225-01.bin kernal.901227-03.bin
-else
-FLAVOUR_OPTIONS  =
-FLAVOUR_LAUNCHER =
-FLAVOUR_LEDS     = led_strip.cc
-FLAVOUR_6502     = default_kernal.tas
-FLAVOUR_BIN      = default_chars.bin raminit.bin
-endif
+# One firmware for the C64 Ultimate and for Gideon's Elite II: it holds the
+# launcher, the light drivers and the ROMs of both, and picks by the board
+# it runs on (see isCommodoreBoard() in product.cc).
+BOARD_LAUNCHER = main_menu.cc
+BOARD_LEDS     = led_strip.cc led_strip_c64u.cc bling_board.cc
+BOARD_6502     = default_kernal.tas
+BOARD_BIN      = raminit.bin default_chars.bin characters.901225-01.bin kernal.901227-03.bin
 
 include ../../../common/environment.mk
 # /home/gideon/proj/ultimate/target/u64ii/riscv/ultimate/result/ultimate.elf
@@ -136,7 +128,7 @@ SRCS_CC	 =  u64ii_init.cc \
 			hex_editor.cc \
 			tree_browser.cc \
 			tree_browser_state.cc \
-			$(FLAVOUR_LAUNCHER) \
+			$(BOARD_LAUNCHER) \
 			config_menu.cc \
 			context_menu.cc \
 			task_menu.cc \
@@ -183,7 +175,7 @@ SRCS_CC	 =  u64ii_init.cc \
 			rmii_interface.cc \
 			home_directory.cc \
 			reu_preloader.cc \
-			$(FLAVOUR_LEDS) \
+			$(BOARD_LEDS) \
 			data_streamer.cc \
 			configio.cc \
 			u64_config.cc \
@@ -257,9 +249,9 @@ SRCS_ASM =  licenses.s
 
 SRCS_ASMS = crt0.S port_asm.S
 
-SRCS_6502 = bootcrt.tas cmd_test_rom.tas ulticopy.tas eapi.tas $(FLAVOUR_6502)
+SRCS_6502 = bootcrt.tas cmd_test_rom.tas ulticopy.tas eapi.tas $(BOARD_6502)
 
-SRCS_BIN =  basic.bin chars.bin module.bin sidcrt.bin muscrt.bin musplayer.bin $(FLAVOUR_BIN)
+SRCS_BIN =  basic.bin chars.bin module.bin sidcrt.bin muscrt.bin musplayer.bin $(BOARD_BIN)
 
 SRCS_IEC = iec_code.iec
 
@@ -267,7 +259,7 @@ SRCS_NANO = nano_minimal.nan
 
 PATH_INC =  $(addprefix -I, $(VPATH))
 OPTIONS  = -march=$(MARCH) -mabi=$(MABI) $(EFFORT) -ffunction-sections -fdata-sections -nostartfiles -mno-div
-OPTIONS += -gdwarf-2 -Os -DRISCV -DU64=2 -DUSB2513 -DOS -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000 -DCLOCK_FREQ=100000000 -Wno-write-strings -DFP_SUPPORT=1 $(FLAVOUR_OPTIONS) $(BRANDING_OPTIONS)
+OPTIONS += -gdwarf-2 -Os -DRISCV -DU64=2 -DUSB2513 -DOS -DIOBASE=0x10000000 -DU2P_IO_BASE=0x10100000 -DCLOCK_FREQ=100000000 -Wno-write-strings -DFP_SUPPORT=1 -DCOMMERCIAL=1 $(BRANDING_OPTIONS)
 # Flash-protection removal code should not be included in the Ultimate application binary.
 # So even if the application crashes, no code exists anywhere in memory that could
 # accidentally disable the flash protection.
@@ -290,10 +282,10 @@ mps_png.o: mps_png.cc
 	@$(CPP) -MM $(PATH_INC) $< >$(OUTPUT)/$(@F:.o=.d)
 
 $(PATH_SW)/6502/sidcrt/target/sidcrt.bin::
-	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=$(COMMERCIAL)
+	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=1
 
 $(PATH_SW)/6502/sidcrt/target/muscrt.bin::
-	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=$(COMMERCIAL)
+	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=1
 
 $(PATH_SW)/6502/sidcrt/target/musplayer.bin::
-	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=$(COMMERCIAL)
+	make -C $(PATH_SW)/6502/sidcrt COMMERCIAL=1

@@ -1,4 +1,5 @@
 #include "u64_memory_backend.h"
+#include "product.h"
 #include "u64_machine.h"
 #include "u64.h"
 #include "filemanager.h"
@@ -6,14 +7,17 @@
 #include <string.h>
 
 extern uint8_t _basic_bin_start[8192];
-#if COMMERCIAL
-extern uint8_t _kernal_901227_03_bin_start[8192];
-extern uint8_t _characters_901225_01_bin_start[4096];
-#define _default_kernal_65_start _kernal_901227_03_bin_start
-#define _default_chars_bin_start _characters_901225_01_bin_start
-#else
 extern uint8_t _default_kernal_65_start[8192];
 extern uint8_t _default_chars_bin_start[4096];
+#if U64 == 2
+// The ROMs in the firmware follow the board
+extern uint8_t _kernal_901227_03_bin_start[8192];
+extern uint8_t _characters_901225_01_bin_start[4096];
+#define MONITOR_DEFAULT_KERNAL (isCommodoreBoard() ? _kernal_901227_03_bin_start : _default_kernal_65_start)
+#define MONITOR_DEFAULT_CHARS  (isCommodoreBoard() ? _characters_901225_01_bin_start : _default_chars_bin_start)
+#else
+#define MONITOR_DEFAULT_KERNAL _default_kernal_65_start
+#define MONITOR_DEFAULT_CHARS  _default_chars_bin_start
 #endif
 
 namespace {
@@ -57,7 +61,7 @@ void U64MemoryBackend :: load_monitor_char_rom_cache(C64 *machine)
                                                           NULL);
     }
     if (fres != FR_OK) {
-        memcpy(monitor_char_rom, _default_chars_bin_start, sizeof(monitor_char_rom));
+        memcpy(monitor_char_rom, MONITOR_DEFAULT_CHARS, sizeof(monitor_char_rom));
     }
 }
 
@@ -72,7 +76,7 @@ static void load_monitor_kernal_rom_cache(C64 *machine)
                                                           NULL);
     }
     if (fres != FR_OK) {
-        memcpy(monitor_kernal_rom, _default_kernal_65_start, sizeof(monitor_kernal_rom));
+        memcpy(monitor_kernal_rom, MONITOR_DEFAULT_KERNAL, sizeof(monitor_kernal_rom));
     }
 }
 

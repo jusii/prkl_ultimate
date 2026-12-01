@@ -6,6 +6,7 @@
  */
 
 #include "led_strip_c64u.h"
+#include "product.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "u64.h"
@@ -13,43 +14,21 @@
 
 #define SID_TIMEOUT_VALUE 600
 
-const char *fixed_colors[] = {
-    "Red",
-    "Scarlet",
-    "Orange",
-    "Amber",
-    "Yellow",
-    "Lemon-Lime",
-    "Chartreuse",
-    "Lime",
-    "Green",
-    "Jade",
-    "Spring Green",
-    "Aquamarine",
-    "Cyan",
-    "Deep Sky Blue",
-    "Azure",
-    "Royal Blue",
-    "Blue",
-    "Indigo",
-    "Violet",
-    "Purple",
-    "Magenta",
-    "Fuchsia",
-    "Rose",
-    "Cerise",
-    "White"
-};
-const char *color_tints[] = { "Pure", "Bright", "Pastel", "Whisper" };
+// The colour names are those of led_strip.cc, which is linked in as well
+extern const char *fixed_colors[];
+extern const char *color_tints[];
 static const uint8_t tint_factors[] = { 0, 50, 100, 170 };
 
 // globally static
-LedStrip *ledstrip = NULL;
+// The driver for the case lights of a Commodore board; led_strip.cc drives Gideon's
+LedStripC64U *ledstrip_c64u = NULL;
 static void init(void *_a, void *_b)
 {
-    ledstrip = new LedStrip();
+    if (isCommodoreBoard()) {
+        ledstrip_c64u = new LedStripC64U();
+    }
 }
-InitFunction ledstrip_init_func("LED Strip", init, NULL, NULL, 61);
+InitFunction ledstrip_c64u_init_func("LED Strip", init, NULL, NULL, 61);
 
 
 static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Sparkle", "Default", "Programmatic" };
@@ -136,26 +115,26 @@ static inline RGB apply_intensity_256(RGB c, uint8_t t)
     return o;
 }
 
-LedStrip :: LedStrip()
+LedStripC64U :: LedStripC64U()
 {
     // because higher priority task may start right away, the return value of the constructor
     // may not yet been written in the global variable.
-	ledstrip = this; 
+	ledstrip_c64u = this; 
     register_store(0x4C454453, "LED Strip Settings", cfg_definition);
     cfg->set_sort_order(SORT_ORDER_CFG_LEDS);
 
-    //cfg->set_change_hook(CFG_LED_TYPE,      LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_PATTERN,   LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_AUTOSID,     LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_MODE,      LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_INTENSITY, LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_FIXED_COLOR, LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_FIXED_TINT,  LedStrip :: hot_effectuate);
-    cfg->set_change_hook(CFG_LED_SIDSELECT, LedStrip :: hot_effectuate);
+    //cfg->set_change_hook(CFG_LED_TYPE,      LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_PATTERN,   LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_AUTOSID,     LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_MODE,      LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_INTENSITY, LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_FIXED_COLOR, LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_FIXED_TINT,  LedStripC64U :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_SIDSELECT, LedStripC64U :: hot_effectuate);
     cfg->hide();
 
     offset = 0;
-    xTaskCreate( LedStrip :: task, "LedStrip Controller", configMINIMAL_STACK_SIZE, this, PRIO_REALTIME, NULL );
+    xTaskCreate( LedStripC64U :: task, "LedStrip Controller", configMINIMAL_STACK_SIZE, this, PRIO_REALTIME, NULL );
 }
 
 #define LEDSTRIP_DATA ( (volatile uint8_t *)(C64_IO_LED))
@@ -165,7 +144,7 @@ LedStrip :: LedStrip()
 #define LEDSTRIP_MAP_ENABLE (LEDSTRIP_DATA[LED_MAP])
 
 
-void LedStrip :: MapDirect(void)
+void LedStripC64U :: MapDirect(void)
 {
     LEDSTRIP_MAP_ENABLE = 1;
     for(int i=0;i<84*3;i++) {
@@ -174,7 +153,7 @@ void LedStrip :: MapDirect(void)
     LEDSTRIP_MAP_ENABLE = 0;
 }
 
-void LedStrip :: MapSingleColor(void)
+void LedStripC64U :: MapSingleColor(void)
 {
     LEDSTRIP_MAP_ENABLE = 1;
     for(int i=0, j=0;i<84;i++) {
@@ -185,7 +164,7 @@ void LedStrip :: MapSingleColor(void)
     LEDSTRIP_MAP_ENABLE = 0;
 }
 
-void LedStrip :: MapLeftToRight(void)
+void LedStripC64U :: MapLeftToRight(void)
 {
     // Order of the LEDs is:
     // case bottom left to right (30 pcs)
@@ -224,7 +203,7 @@ void LedStrip :: MapLeftToRight(void)
     LEDSTRIP_MAP_ENABLE = 0;
 }
 
-void LedStrip :: MapRightToLeft(void)
+void LedStripC64U :: MapRightToLeft(void)
 {
     // Order of the LEDs is:
     // case bottom left to right (30 pcs)
@@ -265,7 +244,7 @@ void LedStrip :: MapRightToLeft(void)
     LEDSTRIP_MAP_ENABLE = 0;
 }
 
-void LedStrip :: MapSerpentine(void)
+void LedStripC64U :: MapSerpentine(void)
 {
     // Order of the LEDs is:
     // case bottom left to right (30 pcs)
@@ -295,7 +274,7 @@ void LedStrip :: MapSerpentine(void)
     LEDSTRIP_MAP_ENABLE = 0;
 }
 
-void LedStrip :: MapFromCenter(void)
+void LedStripC64U :: MapFromCenter(void)
 {
     // Order of the LEDs is:
     // case bottom left to right (30 pcs)
@@ -336,13 +315,13 @@ void LedStrip :: MapFromCenter(void)
 }
 
 
-void LedStrip :: task(void *a)
+void LedStripC64U :: task(void *a)
 {
-    LedStrip *strip = (LedStrip *)a;
+    LedStripC64U *strip = (LedStripC64U *)a;
     strip->run();
 }
 
-void LedStrip :: run(void)
+void LedStripC64U :: run(void)
 {
     int rainbow_hue = 0;
     int rnd, lfsr = 12364738;
@@ -590,7 +569,7 @@ void LedStrip :: run(void)
     }
 }
 
-void LedStrip :: effectuate_settings(void)
+void LedStripC64U :: effectuate_settings(void)
 {
     mode      = led_mode_t(cfg->get_value(CFG_LED_MODE));
     intensity = cfg->get_value(CFG_LED_INTENSITY);
@@ -636,7 +615,7 @@ void LedStrip :: effectuate_settings(void)
 //    U64_PWM_DUTY = 0xC0;
 }
 
-void LedStrip :: ConfigurePattern(void)
+void LedStripC64U :: ConfigurePattern(void)
 {
             switch(pattern) {
                 case 0: // default
@@ -660,7 +639,7 @@ void LedStrip :: ConfigurePattern(void)
             }
 }
 
-void LedStrip :: update_menu()
+void LedStripC64U :: update_menu()
 {
     switch(cfg->get_value(CFG_LED_MODE)) {
     case e_led_off:
@@ -697,18 +676,18 @@ void LedStrip :: update_menu()
     }
 }
 
-int LedStrip :: hot_effectuate(ConfigItem *item)
+int LedStripC64U :: hot_effectuate(ConfigItem *item)
 {
     item->store->set_need_effectuate();
     item->store->effectuate();
-    LedStrip *ls = (LedStrip *)item->store->get_first_object();
+    LedStripC64U *ls = (LedStripC64U *)item->store->get_first_object();
     ls->update_menu();
     
     return 1;
 }
 
 #define BLING_RX_FLAGS (*(volatile uint8_t *)(U64II_BLINGBOARD_KEYB + 2))
-void LedStrip :: setup_config_menu(void)
+void LedStripC64U :: setup_config_menu(void)
 {
     ConfigGroup *grp = ConfigGroupCollection :: getGroup(GROUP_NAME_LEDS, SORT_ORDER_CFG_LEDS);
     if (!BLINGBOARD_INSTALLED) { // No Bling Board
@@ -725,7 +704,7 @@ void LedStrip :: setup_config_menu(void)
     grp->append(ConfigItem::separator());
 }
 
-void LedStrip :: ShiftInColor(RGB &fixed)
+void LedStripC64U :: ShiftInColor(RGB &fixed)
 {
     LEDSTRIP_DATA[offset+0] = fixed.r;
     LEDSTRIP_DATA[offset+1] = fixed.g;
@@ -739,7 +718,7 @@ void LedStrip :: ShiftInColor(RGB &fixed)
 }
 
 #include "u64_config.h"
-void LedStrip :: play_boot_pattern(void)
+void LedStripC64U :: play_boot_pattern(void)
 {
     // start with the right values
     mode      = led_mode_t(cfg->get_value(CFG_LED_MODE));
@@ -768,7 +747,7 @@ void LedStrip :: play_boot_pattern(void)
     }
 }
 
-void LedStrip :: boot_pattern_starlight()
+void LedStripC64U :: boot_pattern_starlight()
 {
     MapFromCenter();
     LEDSTRIP_MAP_ENABLE = 0;
@@ -843,7 +822,7 @@ done:
     soft_start = 255;
 }
 
-void LedStrip :: boot_pattern_founders(void)
+void LedStripC64U :: boot_pattern_founders(void)
 {
     MapSingleColor();
     LEDSTRIP_MAP_ENABLE = 0; // let shiftlock cycle too
@@ -868,7 +847,7 @@ void LedStrip :: boot_pattern_founders(void)
     // MapDirect();
 }
 
-void LedStrip :: ClearColors(void)
+void LedStripC64U :: ClearColors(void)
 {
     LEDSTRIP_MAP_ENABLE = 0;
     for(int i=0;i<84*3;i++) {

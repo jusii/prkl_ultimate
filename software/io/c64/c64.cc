@@ -28,6 +28,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "integer.h"
+#include "product.h"
 #include "dump_hex.h"
 #include "c64.h"
 #include "u64.h"
@@ -80,11 +81,8 @@ struct t_cfg_definition c64_config[] = {
     { CFG_BUS_SHARING_IRQ, CFG_TYPE_ENUM, "Bus Sharing - Interrupts",     "%s", bus_sharing,  0,  2, 2 },
 #endif
     { CFG_C64_FASTRESET, CFG_TYPE_ENUM,   "Fast Reset",                   "%s", en_dis,     0,  1, 0 },
-#if U64 && COMMERCIAL
-    { CFG_C64_KERNFILE, CFG_TYPE_STRFUNC, "Kernal ROM",                   "%s", (const char **)C64 :: list_kernals, 0, 30, (int)"" },
-    { CFG_C64_BASIFILE, CFG_TYPE_STRFUNC, "Basic ROM",                    "%s", (const char **)C64 :: list_basics, 0, 30, (int)"" },
-    { CFG_C64_CHARFILE, CFG_TYPE_STRFUNC, "Char ROM",                     "%s", (const char **)C64 :: list_chars, 0, 30, (int)"" },
-#elif U64
+#if U64
+    // A Commodore board has its ROMs in the firmware and no default file names, see C64::C64()
     { CFG_C64_KERNFILE, CFG_TYPE_STRFUNC, "Kernal ROM",                   "%s", (const char **)C64 :: list_kernals, 0, 30, (int)"kernal.bin" },
     { CFG_C64_BASIFILE, CFG_TYPE_STRFUNC, "Basic ROM",                    "%s", (const char **)C64 :: list_basics, 0, 30, (int)"basic.bin" },
     { CFG_C64_CHARFILE, CFG_TYPE_STRFUNC, "Char ROM",                     "%s", (const char **)C64 :: list_chars, 0, 30, (int)"chars.bin" },
@@ -133,13 +131,16 @@ C64::C64()
 {
     flash = get_flash();
 
+#if U64
+    if (isCommodoreBoard()) {
+        cfg_set_default(c64_config, CFG_C64_KERNFILE, (long int)"");
+        cfg_set_default(c64_config, CFG_C64_BASIFILE, (long int)"");
+        cfg_set_default(c64_config, CFG_C64_CHARFILE, (long int)"");
+    }
+#endif
     register_store(0x43363420, "C64 and Cartridge Settings", c64_config);
     cfg->set_alt_name("Cartridge and ROM Settings");
-#if COMMERCIAL
     cfg->set_sort_order(SORT_ORDER_CFG_CARTROM);
-#else
-    cfg->set_sort_order(SORT_ORDER_CFG_MEM);
-#endif
 
 #ifdef U64
     cfg->set_change_hook(CFG_C64_CART_PREF, C64::setCartPref);
@@ -317,7 +318,6 @@ void C64::set_emulation_flags(void)
 {
     cart_def *def = &current_cart_def;
 
-#if COMMERCIAL
     // Registers are only written when their value changes; rewriting them with
     // the value they already hold is avoided.
     uint8_t reu_size = cfg->get_value(CFG_C64_REU_SIZE);
@@ -353,32 +353,6 @@ void C64::set_emulation_flags(void)
             CMD_IF_SLOT_ENABLE = cmd_enable;
         }
     }
-#else
-    C64_REU_ENABLE = 0;
-    C64_SAMPLER_ENABLE = 0;
-    if (getFpgaCapabilities() & CAPAB_COMMAND_INTF) {
-        CMD_IF_SLOT_ENABLE = 0;
-    }
-
-    C64_REU_SIZE = cfg->get_value(CFG_C64_REU_SIZE);
-    if (cfg->get_value(CFG_C64_REU_EN) == 1) {
-        C64_REU_ENABLE = 1;
-    }
-    if (getFpgaCapabilities() & CAPAB_SAMPLER) {
-        printf("Sampler found in FPGA... IO map: ");
-        if (cfg->get_value(CFG_C64_MAP_SAMP)) {
-            printf("Enabled!\n");
-            C64_SAMPLER_ENABLE = 1;
-        } else {
-            printf("disabled.\n");
-        }
-    }
-    if (getFpgaCapabilities() & CAPAB_COMMAND_INTF) {
-        int choice = cfg->get_value(CFG_CMD_ENABLE);
-        CMD_IF_SLOT_ENABLE = !!choice;
-        CMD_IF_SLOT_BASE = 0x47; // $$DF1C
-    }
-#endif
 
 #if U64
     C64_PHI2_EDGE_RECOVER = 0;
@@ -398,14 +372,6 @@ void C64::set_emulation_flags(void)
     dump_hex(((uint8_t *)(C64_CARTREGS_BASE + 0x0)), 16);
 }
 
-// Two asserts further down compile their line number into the firmware. From
-// here on each build counts lines the way its reference does: the official
-// 1.2.1 source and the upstream file.
-#if COMMERCIAL
-#line 367
-#else
-#line 354
-#endif
 bool C64::exists(void)
 {
     if (phi2_present()) {
@@ -1148,10 +1114,23 @@ void C64::init_system_roms(void)
     C64_KERNAL_ENABLE = 0;
     
 #if U64
-#if COMMERCIAL
-    extern uint8_t _kernal_901227_03_bin_start[];
+    extern uint8_t _default_kernal_65_start[];
+    extern uint8_t _default_chars_bin_start[];
     extern uint8_t _basic_bin_start[];
+
+    // The ROMs in the firmware follow the board: the Commodore ROMs on a
+    // Commodore board, the replacement KERNAL and characters on Gideon's.
+#if U64 == 2
+    extern uint8_t _kernal_901227_03_bin_start[];
     extern uint8_t _characters_901225_01_bin_start[];
+    bool commodore = isCommodoreBoard();
+    uint8_t *default_kernal = commodore ? _kernal_901227_03_bin_start : _default_kernal_65_start;
+    uint8_t *default_chars  = commodore ? _characters_901225_01_bin_start : _default_chars_bin_start;
+#else
+    bool commodore = false;
+    uint8_t *default_kernal = _default_kernal_65_start;
+    uint8_t *default_chars  = _default_chars_bin_start;
+#endif
 
     // U64_KERNAL_BASE is write only, so the Fast Reset patch below cannot compare
     // against it. Stage the image in RAM and write it to the aperture once.
@@ -1161,12 +1140,15 @@ void C64::init_system_roms(void)
     {
     unsigned char *kernal = new unsigned char[8192];
     uint32_t kernal_bytes = 0;
+    bool from_file = true;
     fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_KERNFILE), (uint8_t *)kernal, 8192, &kernal_bytes);
     if (fres != FR_OK || kernal_bytes != 8192) {
         printf("Failed to load KERNAL ROM; loading default.\n");
-        memcpy((void *)kernal, (void *)_kernal_901227_03_bin_start, 8192);
+        memcpy((void *)kernal, (void *)default_kernal, 8192);
+        from_file = false;
     }
-    if (cfg->get_value(CFG_C64_FASTRESET)) {
+    // The replacement KERNAL is left as it is
+    if (cfg->get_value(CFG_C64_FASTRESET) && (from_file || commodore)) {
         if (!memcmp((void *) (kernal+0x1d6c), (void *) fastresetOrg, sizeof(fastresetOrg))) {
             memcpy((void *) (kernal+0x1d6c), (void *) fastresetPatch, 22);
         }
@@ -1176,44 +1158,15 @@ void C64::init_system_roms(void)
     }
 
     fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_BASIFILE), (uint8_t *)U64_BASIC_BASE, 8192, NULL);
-    if (fres != FR_OK) {
+    if (fres != FR_OK && commodore) { // Gideon's firmware has no fallback for BASIC
         printf("Failed to load BASIC ROM; loading default.\n");
         memcpy((void *)U64_BASIC_BASE, (void *)_basic_bin_start, 8192);
     }
     fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_CHARFILE), (uint8_t *)U64_CHARROM_BASE, 4096, NULL);
     if (fres != FR_OK) {
         printf("Failed to load CHAR ROM; loading default.\n");
-        memcpy((void *)U64_CHARROM_BASE, (void *)_characters_901225_01_bin_start, 4096);
+        memcpy((void *)U64_CHARROM_BASE, (void *)default_chars, 4096);
     }
-#else
-    extern uint8_t _default_kernal_65_start[];
-    extern uint8_t _default_chars_bin_start[];
-
-    // U64_KERNAL_BASE is write only, so the Fast Reset patch below cannot compare
-    // against it. Stage the image in RAM and write it to the aperture once.
-    // A KERNAL shorter than 8192 bytes has no reset vector at $FFFC, so it is
-    // rejected in favour of the default.
-    unsigned char *kernal = new unsigned char[8192];
-    uint32_t kernal_bytes = 0;
-    FRESULT fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_KERNFILE), (uint8_t *)kernal, 8192, &kernal_bytes);
-    if (fres != FR_OK || kernal_bytes != 8192) {
-        printf("Failed to load KERNAL ROM; loading default.\n");
-        memcpy((void *)kernal, (void *)_default_kernal_65_start, 8192);
-    } else if (cfg->get_value(CFG_C64_FASTRESET)) {
-        if (!memcmp((void *) (kernal+0x1d6c), (void *) fastresetOrg, sizeof(fastresetOrg))) {
-            memcpy((void *) (kernal+0x1d6c), (void *) fastresetPatch, 22);
-        }
-    }
-    memcpy((void *)U64_KERNAL_BASE, kernal, 8192);
-    delete[] kernal;
-
-    FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_BASIFILE), (uint8_t *)U64_BASIC_BASE, 8192, NULL);
-    fres = FileManager :: getFileManager()->load_file(ROMS_DIRECTORY, cfg->get_string(CFG_C64_CHARFILE), (uint8_t *)U64_CHARROM_BASE, 4096, NULL);
-    if (fres != FR_OK) {
-        printf("Failed to load CHAR ROM; loading default.\n");
-        memcpy((void *)U64_CHARROM_BASE, (void *)_default_chars_bin_start, 4096);
-    }
-#endif
 
 #else
     uint8_t *temp = new uint8_t[8192];

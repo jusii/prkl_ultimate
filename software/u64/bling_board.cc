@@ -8,6 +8,7 @@
  */
 
 #include "bling_board.h"
+#include "product.h"
 #include "init_function.h"
 #include "FreeRTOS.h"
 #include "FreeRTOSConfig.h"
@@ -25,7 +26,10 @@
 BlingBoard *blingy = NULL;
 static void init(void *_a, void *_b)
 {
-    blingy = new BlingBoard();
+    // Only a Commodore board can have the light board
+    if (isCommodoreBoard()) {
+        blingy = new BlingBoard();
+    }
 }
 InitFunction bling_init_func("Bling Board", init, NULL, NULL, 62);
 

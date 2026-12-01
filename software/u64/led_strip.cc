@@ -6,6 +6,7 @@
  */
 
 #include "led_strip.h"
+#include "product.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "u64.h"
@@ -45,7 +46,10 @@ static const uint8_t tint_factors[] = { 0, 50, 100, 170 };
 LedStrip *ledstrip = NULL;
 static void init(void *_a, void *_b)
 {
-    ledstrip = new LedStrip();
+    // A Commodore board has its own driver, led_strip_c64u.cc
+    if (!isCommodoreBoard()) {
+        ledstrip = new LedStrip();
+    }
 }
 InitFunction ledstrip_init_func("LED Strip", init, NULL, NULL, 61);
 

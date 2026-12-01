@@ -41,7 +41,7 @@ typedef enum {
 
 typedef struct { uint8_t r, g, b; } RGB;
 
-class LedStrip : public ConfigurableObject
+class LedStripC64U : public ConfigurableObject
 {
     volatile led_mode_t mode;
     volatile uint8_t intensity, sidsel, pattern, autosid;
@@ -70,7 +70,7 @@ class LedStrip : public ConfigurableObject
     void ShiftInColor(RGB &color);
     void ConfigurePattern(void);
 public:
-    LedStrip();
+    LedStripC64U();
     void effectuate_settings(void);
 };
 
