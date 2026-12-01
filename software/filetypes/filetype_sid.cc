@@ -10,6 +10,7 @@
 #include "sid_config.h"
 #include "stream_textlog.h"
 #include "userinterface.h"
+#include "product.h"
 #include <stdio.h>
 
 extern uint8_t _sidcrt_bin_start[8192];
@@ -61,6 +62,50 @@ cart_def sid_cart; // = { ID_SIDCART, (void *)0, 0x4000, CART_TYPE_16K | CART_RA
 cart_def mus_cart; // = { ID_SIDCART, (void *)0, 0x4000, CART_TYPE_16K | CART_RAM };
 
 #define swap(p) (((p) >> 8) | ((p) << 8))
+
+// The players are built with one title line. The interface style has its own
+// wording of it, so the 40 characters are written each time a player starts.
+// '#' in a title stands for a character that is left alone (SID or MUS).
+#define PLAYER_TITLE_LENGTH 40
+#define PLAYER_TITLE_START  "  *** THE "
+#define PLAYER_TITLE_END    "PLAYER ***  "
+
+static uint8_t title_screen_code(char c)
+{
+    return (c >= 'A' && c <= 'Z') ? (uint8_t)(c - 'A' + 1) : (uint8_t)c;
+}
+
+static bool title_text_at(const uint8_t *rom, const char *text)
+{
+    for (; *text; text++, rom++) {
+        if (*rom != title_screen_code(*text)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void set_player_title(uint8_t *rom)
+{
+    const char *title = interfaceStyle()->player_title;
+    const int end = PLAYER_TITLE_LENGTH - (sizeof(PLAYER_TITLE_END) - 1);
+    if (!rom || strlen(title) != PLAYER_TITLE_LENGTH) {
+        return;
+    }
+    // the line is found by how it starts and ends; a player loaded over the
+    // network that has no such line is left alone
+    for (int pos = 0; pos + PLAYER_TITLE_LENGTH <= 0x2000; pos++) {
+        if (!title_text_at(&rom[pos], PLAYER_TITLE_START) || !title_text_at(&rom[pos + end], PLAYER_TITLE_END)) {
+            continue;
+        }
+        for (int k = 0; k < PLAYER_TITLE_LENGTH; k++) {
+            if (title[k] != '#') {
+                rom[pos + k] = title_screen_code(title[k]);
+            }
+        }
+        return;
+    }
+}
 
 static void initSidCart(void *object, void *param)
 {
@@ -721,6 +766,7 @@ SubsysResultCode_e FileTypeSID ::prepare(bool use_default)
     C64_POKE(0x0162, 0); // clear address for handshake DMA load of SID file
 
     // leave the browser, and smoothly transition to sid/mus cart.
+    set_player_title((uint8_t *)(mus_file ? mus_cart.custom_addr : sid_cart.custom_addr));
     if (mus_file) {
         c64_command = new SubsysCommand(cmd->user_interface, SUBSYSID_C64, C64_START_CART, (int)&mus_cart, "", "");
     } else {
