@@ -133,23 +133,37 @@ public:
 
 };
 
-// Short names for the pages of the settings menu, used in the C64U interface style
-struct t_config_page_alias {
-    const char *name;
-    const char *alias;
+// The settings menu of the C64U interface style, from top to bottom: headers
+// and pages. A page is named as Gideon's firmware names it; 'shown' is the
+// short name it has in this menu. The Ultimate style does not use the table:
+// there the SORT_ORDER numbers of config.h give Gideon's menu. A page that is
+// not listed here comes after the listed ones, under its own name and in
+// Gideon's order.
+struct t_c64u_menu_row {
+    const char *page;   // NULL: a header
+    const char *shown;  // text of the header, or short name of the page (NULL: its own name)
 };
 
-static const t_config_page_alias config_page_aliases[] = {
+static const t_c64u_menu_row c64u_settings_menu[] = {
+    { NULL,                         "Video Settings" },
     { "Video Configuration",        "Video" },
+    { "Clock Settings",             NULL },
+    { NULL,                         "Audio Settings" },
+    { "Audio Mixer",                NULL },
+    { "Speaker Mixer",              NULL },
+    { "LED Lighting",               "LEDs" },
     { "SID Sockets Configuration",  "SID Sockets" },
+    { "SID Addressing",             NULL },
     { "UltiSID Configuration",      "UltiSID" },
     { "SID Player Behavior",        "SID Player" },
-    { "LED Lighting",               "LEDs" },
+    { NULL,                         "System Settings" },
     { "Cartridge and ROM Settings", "Cartridge and ROM" },
     { "Memory Configuration",       "Memory" },
     { "Turbo Settings",             "Turbo" },
+    { "Machine Tweaks",             NULL },
     { "User Interface Settings",    "User Interface" },
     { "Power Settings",             "Power" },
+    { NULL,                         "Peripheral Settings" },
     { "Drive A Settings",           "Drive A" },
     { "Drive B Settings",           "Drive B" },
     { "SoftIEC Drive Settings",     "SoftIEC" },
@@ -157,63 +171,42 @@ static const t_config_page_alias config_page_aliases[] = {
     { "Printer Settings",           "Printer" },
     { "Modem Settings",             "Modem" },
     { "Joystick Settings",          "Joystick" },
+    { NULL,                         "Network Settings" },
     { "Ethernet Settings",          "Ethernet" },
     { "WiFi settings",              "Wi-Fi" },
     { "Network Settings",           "Network" },
+    { "Data Streams",               NULL },
 };
 
-inline const char *config_page_alias(const char *name)
+#define C64U_MENU_ROWS ((int)(sizeof(c64u_settings_menu) / sizeof(c64u_settings_menu[0])))
+#define C64U_MENU_STEP 10     // sort order of a row is its number times this
+#define C64U_MENU_END  10000  // pages that are not listed start here
+
+// Row of a page in the table, -1 when it is not listed
+inline int c64u_menu_row(const char *page)
 {
-    for (int i = 0; i < 20; i++) {
-        if (strcmp(name, config_page_aliases[i].name) == 0) {
-            return config_page_aliases[i].alias;
+    for (int i = 0; i < C64U_MENU_ROWS; i++) {
+        if (c64u_settings_menu[i].page && strcmp(page, c64u_settings_menu[i].page) == 0) {
+            return i;
         }
     }
-    return NULL;
+    return -1;
 }
 
-// Place of a settings page in the menu of the current interface style
-inline int config_sort_order(int order)
+inline const char *config_page_alias(const char *page)
 {
-    static const struct { short c64u; short ultimate; } table[] = {
-        { SORT_ORDER_CFG_VIDEO,    110 },
-        { SORT_ORDER_CFG_MIXER,    120 },
-        { SORT_ORDER_CFG_SPEAKER,  130 },
-        { SORT_ORDER_CFG_LEDS,     140 },
-        { SORT_ORDER_CFG_CLOCK,    150 },
-        { SORT_ORDER_CFG_CARTROM,  210 },
-        { SORT_ORDER_CFG_MEM,      210 },
-        { SORT_ORDER_CFG_TURBO,    220 },
-        { SORT_ORDER_CFG_TWEAKS,   230 },
-        { SORT_ORDER_CFG_POWER,    240 },
-        { SORT_ORDER_CFG_USERIF,   310 },
-        { SORT_ORDER_CFG_SIDSKT,   501 },
-        { SORT_ORDER_CFG_SIDADDR,  502 },
-        { SORT_ORDER_CFG_ULTISID,  503 },
-        { SORT_ORDER_CFG_SIDREP,   510 },
-        { SORT_ORDER_CFG_SIDREP+1, 511 },
-        { SORT_ORDER_CFG_SIDPLAY,  520 },
-        { SORT_ORDER_CFG_DRIVE_A,  610 },
-        { SORT_ORDER_CFG_DRIVE_B,  611 },
-        { SORT_ORDER_CFG_SOFTIEC,  620 },
-        { SORT_ORDER_CFG_TAPE,     630 },
-        { SORT_ORDER_CFG_PRINTER,  640 },
-        { SORT_ORDER_CFG_MODEM,    650 },
-        { SORT_ORDER_CFG_JOYSTICK, 660 },
-        { SORT_ORDER_CFG_ETH,      710 },
-        { SORT_ORDER_CFG_WIFI,     720 },
-        { SORT_ORDER_CFG_SERVICES, 730 },
-        { SORT_ORDER_CFG_STREAMS,  740 },
-    };
-    if (interfaceStyle()->grouped_settings) {
-        return order;
+    int row = c64u_menu_row(page);
+    return (row >= 0) ? c64u_settings_menu[row].shown : NULL;
+}
+
+// Place of a settings page in the menu of the interface style in use
+inline int config_page_order(const char *page, int gideon_order)
+{
+    if (!interfaceStyle()->grouped_settings) {
+        return gideon_order;
     }
-    for (unsigned int i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
-        if (table[i].c64u == order) {
-            return table[i].ultimate;
-        }
-    }
-    return order;
+    int row = c64u_menu_row(page);
+    return (row >= 0) ? row * C64U_MENU_STEP : C64U_MENU_END + gideon_order;
 }
 
 class BrowsableConfigStore: public Browsable
@@ -268,7 +261,7 @@ class BrowsableConfigStore: public Browsable
 
     int getSortOrder()
     {
-        return config_sort_order(store->get_sort_order());
+        return config_page_order(store->get_alt_store_name(), store->get_sort_order());
     }
 
     void event(int code)
@@ -332,7 +325,7 @@ class BrowsableConfigGroup: public Browsable
 
     int getSortOrder()
     {
-        return config_sort_order(group->getOrder());
+        return config_page_order(group->getName(), group->getOrder());
     }
 
     void event(int code)
@@ -384,16 +377,15 @@ public:
     IndexedList<Browsable *> *getSubItems(int &error)
     {
         if (children.get_elements() == 0 && interfaceStyle()->grouped_settings) {
-            children.append(new BrowsableHeader("Video Settings", SORT_ORDER_HDR_VIDEO));
-            children.append(new BrowsableHeader("Audio Settings", SORT_ORDER_HDR_AUDIO));
-            children.append(new BrowsableHeader("System Settings", SORT_ORDER_HDR_SYSTEM));
-            children.append(new BrowsableHeader("Peripheral Settings", SORT_ORDER_HDR_PERIPH));
-            children.append(new BrowsableHeader("Network Settings", SORT_ORDER_HDR_NETWORK));
-
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_AUDIO-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_SYSTEM-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_PERIPH-1));
-            children.append(new BrowsableHeader("", SORT_ORDER_HDR_NETWORK-1));
+            for (int i = 0; i < C64U_MENU_ROWS; i++) {
+                if (c64u_settings_menu[i].page) {
+                    continue;
+                }
+                if (i > 0) { // an empty line above every header but the first
+                    children.append(new BrowsableHeader("", i * C64U_MENU_STEP - 1));
+                }
+                children.append(new BrowsableHeader(c64u_settings_menu[i].shown, i * C64U_MENU_STEP));
+            }
 
             IndexedList<ConfigStore *> *storeList = ConfigManager::getConfigManager()->getStores();
             for (int i = 0; i < storeList->get_elements(); i++) {
@@ -412,19 +404,19 @@ public:
             }
             children.sort(Browsable::compare_sortorder);
         } else if (children.get_elements() == 0) {
-            children.append(new BrowsableHeader("-- Audio / Video --", ULT_SORT_ORDER_HDR_AUVID));
-            children.append(new BrowsableHeader("-- System Setup --", ULT_SORT_ORDER_HDR_C64));
-            children.append(new BrowsableHeader("-- User Interface --", ULT_SORT_ORDER_HDR_USERIF));
-            children.append(new BrowsableHeader("-- SID Related --", ULT_SORT_ORDER_HDR_SID));
-            children.append(new BrowsableHeader("-- Peripherals --", ULT_SORT_ORDER_HDR_PERIPH));
-            children.append(new BrowsableHeader("-- Network --", ULT_SORT_ORDER_HDR_NETWORK));
+            children.append(new BrowsableHeader("-- Audio / Video --", SORT_ORDER_HDR_AUVID));
+            children.append(new BrowsableHeader("-- System Setup --", SORT_ORDER_HDR_C64));
+            children.append(new BrowsableHeader("-- User Interface --", SORT_ORDER_HDR_USERIF));
+            children.append(new BrowsableHeader("-- SID Related --", SORT_ORDER_HDR_SID));
+            children.append(new BrowsableHeader("-- Peripherals --", SORT_ORDER_HDR_PERIPH));
+            children.append(new BrowsableHeader("-- Network --", SORT_ORDER_HDR_NETWORK));
             // children.append(new BrowsableHeader("-- Miscellaneous --", SORT_ORDER_HDR_MISC));
 
-            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_C64-1));
-            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_USERIF-1));
-            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_SID-1));
-            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_PERIPH-1));
-            children.append(new BrowsableHeader("", ULT_SORT_ORDER_HDR_NETWORK-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_C64-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_USERIF-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_SID-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_PERIPH-1));
+            children.append(new BrowsableHeader("", SORT_ORDER_HDR_NETWORK-1));
             // children.append(new BrowsableHeader("", SORT_ORDER_HDR_MISC-1));
 
             IndexedList<ConfigStore *> *storeList = ConfigManager::getConfigManager()->getStores();
