@@ -45,6 +45,7 @@ class UserInterface;
 #define SORT_ORDER_PRINTER 60
 #define SORT_ORDER_CONFIG  70
 #define SORT_ORDER_DEVELOPER 999
+#define SORT_ORDER_PRKL    1000 // prkl: after the last of Gideon's categories
 
 
 class SubSystem  // implements function "executeCommand"

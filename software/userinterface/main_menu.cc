@@ -14,6 +14,7 @@ extern "C" {
 #include "system_info.h"
 #include "task_menu.h"
 #include "c64.h"
+#include "prkl_pages.h"
 
 extern StreamTextLog textLog; // the global log
 
@@ -295,36 +296,18 @@ SubsysResultCode_e MainMenu :: S_sysinfo(Action *act, void *context)
     return SSRET_OK;
 }
 
-extern const char _license_text[];
-extern const uint32_t _license_text_size;
-
 SubsysResultCode_e MainMenu :: S_licenses(Action *act, void *context)
 {
     ContextMenu *menu = (ContextMenu *)context;
-
-    const char* pLicenseText = _license_text;
-    menu->user_interface->run_editor(pLicenseText, strlen(pLicenseText));
+    PrklPages :: show_licenses(menu->user_interface);
     menu->draw();
-
     return SSRET_OK;
 }
-
-static const char prkl_about_text[] =
-    "USB Mouse:     Joystick & Controllers\n"
-    "Banner toggle: User Interface\n"
-    "Web UI extras: open the device's IP\n"
-    "               in a browser\n"
-    "\n"
-    "Spiffy Hotkeys (C= +):\n"
-    "  X  Reset        J  Joystick swap\n"
-    "  Z  Reboot       L  Show log\n"
-    "  B  Power Cycle\n"
-    "  K  Power Off\n";
 
 SubsysResultCode_e MainMenu :: S_prkl_about(Action *act, void *context)
 {
     ContextMenu *menu = (ContextMenu *)context;
-    menu->user_interface->run_editor(prkl_about_text, strlen(prkl_about_text));
+    PrklPages :: show_additions(menu->user_interface);
     menu->draw();
     return SSRET_OK;
 }

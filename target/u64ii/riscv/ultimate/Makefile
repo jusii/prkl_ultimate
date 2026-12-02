@@ -18,7 +18,7 @@ endif
 # One firmware for the C64 Ultimate and for Gideon's Elite II: it holds the
 # launcher, the light drivers and the ROMs of both, and picks by the board
 # it runs on (see isCommodoreBoard() in product.cc).
-BOARD_LAUNCHER = main_menu.cc
+BOARD_LAUNCHER = main_menu.cc prkl_pages.cc
 BOARD_LEDS     = led_strip.cc led_strip_c64u.cc bling_board.cc
 BOARD_6502     = default_kernal.tas
 BOARD_BIN      = raminit.bin default_chars.bin characters.901225-01.bin kernal.901227-03.bin
