@@ -10,6 +10,8 @@
 #include "product.h"
 #include "usb_base.h"
 #include "rpc_dispatch.h"
+#include "w25q_flash.h"
+#include "multicore_guard.h"
 
 #define REQUIRED_FPGA_VERSION     0x26 // "126"
 
@@ -23,6 +25,33 @@ static void status_callback(void *user)
 }
 
 
+// Reads the SPI flash with the command the boot ROM loads the application
+// with. The SoftPatch has no flash driver, and this cannot write.
+static void read_flash(void *context, uint32_t address, uint32_t length, uint8_t *buffer)
+{
+    portENTER_CRITICAL();
+    SPI_FLASH_CTRL = SPI_FORCE_SS; // drive CSn low
+    SPI_FLASH_DATA = W25Q_ContinuousArrayRead_LowFrequency;
+    SPI_FLASH_DATA = uint8_t(address >> 16);
+    SPI_FLASH_DATA = uint8_t(address >> 8);
+    SPI_FLASH_DATA = uint8_t(address);
+    while (length--) {
+        *(buffer++) = SPI_FLASH_DATA;
+    }
+    SPI_FLASH_CTRL = SPI_FORCE_SS | SPI_LEVEL_SS;
+    portEXIT_CRITICAL();
+}
+
+// With the MultiCore boot host in flash a patch is started by the host, from
+// a .txp. Neither loader starts or writes anything then.
+static bool multicore_installed(uint8_t fpga_type)
+{
+    uint32_t address, size;
+    if (!application_flash_area(fpga_type, &address, &size)) {
+        return false;
+    }
+    return multicore_host_in_flash(address, size, read_flash, NULL);
+}
 
 #ifndef KICKBURN
 _Noreturn
@@ -70,20 +99,16 @@ static void _write_protect(Window* window, Flash *flash, int kilobytes)
     flash->protect_enable();
 }
 
-// Where the application lives in flash depends on the FPGA: the bitstream of
-// the XC7A100T is larger, so its application starts higher. Writing the 50T
-// address on a 100T board would overwrite the bitstream.
+// The address differs per FPGA. Writing the 50T address on a 100T board would
+// overwrite the bitstream.
 static bool app_flash_address(uint8_t fpga_type, int *address)
 {
-    switch (fpga_type) {
-    case 2: // XC7A50T
-        *address = 0x220000;
-        return true;
-    case 3: // XC7A100T
-        *address = 0x3C0000;
-        return true;
+    uint32_t start, size;
+    if (!application_flash_area(fpga_type, &start, &size)) {
+        return false;
     }
-    return false;
+    *address = (int)start;
+    return true;
 }
 
 extern const char _index_html_start[];
@@ -260,7 +285,11 @@ void do_kickstart(void)
     window_print(window,     "FPGA:      1%02X %s\n", fpgav, (fpga_type < 4) ? fpga_types[fpga_type] : "?");
     //window->move_cursor(0, 3);
 
-    if (fpgav != REQUIRED_FPGA_VERSION) {
+    if (multicore_installed(fpga_type)) {
+        user_interface->popup("Start the patch via config or .txp", BUTTON_OK);
+        Ok = false;
+    }
+    else if (fpgav != REQUIRED_FPGA_VERSION) {
         window_print(window,     "\033\022Mismatching FPGA: 1%02X.\n", fpgav);
         window_print(window,     "FPGA 1%02X required.\n", REQUIRED_FPGA_VERSION);
 
