@@ -12,9 +12,7 @@
 #if BRANDING
 
 #define BRAND_PRODUCT_NAME       "C64 Ultimate"
-#define BRAND_PRODUCT_NAME_MK1   "C64 Ultimate (MK1)"
 #define BRAND_HOSTNAME           "C64-Ultimate"
-#define BRAND_HOSTNAME_MK1       "C64-Ultimate-MK1"
 #define BRAND_LOGO_TITLE_0       "\x14\x15\x17\e1 COMMODORE 64 "
 #define BRAND_LOGO_TITLE_1       "\e6\x18\x16\e2\x19 \eR\e1\x1a ULTIMATE \x1a\er "
 #define BRAND_SCHEME_NAMES       "Commodore Blue", "Ultimate Black", "Commodore 1", "Commodore 2", "Commodore 3", "C128 Style"
@@ -31,9 +29,7 @@
 #else
 
 #define BRAND_PRODUCT_NAME       "64 Ultimate"
-#define BRAND_PRODUCT_NAME_MK1   "64 Ultimate (MK1)"
 #define BRAND_HOSTNAME           "64-Ultimate"
-#define BRAND_HOSTNAME_MK1       "64-Ultimate-MK1"
 #define BRAND_LOGO_TITLE_0       "\e2    SIXTY FOUR "
 #define BRAND_LOGO_TITLE_1       "  \eR\e1\x1a  ULTIMATE  \x1a\er "
 #define BRAND_SCHEME_NAMES       "Retro 64 Blue", "Ultimate Black", "Retro 1", "Retro 2", "Retro 3", "Retro 128 Gray"
@@ -53,6 +49,5 @@
 // one whatever the branding, so that official files and files made for the
 // official firmware are still accepted.
 #define UPDATE_FILE_PRODUCT_NAME     "C64 Ultimate"
-#define UPDATE_FILE_PRODUCT_NAME_MK1 "C64 Ultimate (MK1)"
 
 #endif /* BRANDING_H */
