@@ -85,6 +85,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 |---|---|
 | `Prkl_SoftPatch_<version>.ue2` / `.cfw` | Starts prkl from RAM. Nothing is written. A power cycle brings back what is in flash. |
 | `Prkl_FlashPatch_<version>.ue2` / `.cfw` | Writes prkl into flash, in place of the firmware application. If you say yes to its second question it also replaces the Web Remote Control page (`/Flash/html/index.html`). The FPGA core, the Wi-Fi module firmware, the ROMs, your settings and the other files in `/Flash` are not touched. |
+| `Prkl_<version>.txp` | The prkl firmware by itself, for a machine with [MultiCore](#multicore) installed. MultiCore starts it; it is not a file for "Run Update". |
 
 `.ue2` and `.cfw` hold the same program. A `.cfw` has an extra header with the product name; machines that only accept `.cfw` need that form.
 
@@ -95,6 +96,8 @@ Both patches check the machine before they do anything and stop if it does not m
 - a checksum over the firmware inside the patch
 
 So the machine must already run **official 1.2.1**. Update it with the official updater first if it does not.
+
+On a machine with [MultiCore](#multicore) installed both patches stop before these checks and do nothing.
 
 What has been tested:
 
@@ -154,6 +157,16 @@ That is the state the machine was in after the test. What stays if you answer no
 Keep the official update file at hand before you flash prkl.
 
 A SoftPatch needs no way back: power off, power on.
+
+## MultiCore
+
+[MultiCore](https://github.com/Jondalar/TRX64U-MultiCore) is a boot host for the C64 Ultimate: a boot menu that starts one of several FPGA cores. On a machine with MultiCore installed, prkl is started by MultiCore and not by the patches.
+
+- **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
+- **Register it once.** Select the file in MultiCore's file browser and register it. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
+- **The SoftPatch and the FlashPatch do nothing there.** Both show "Start the patch via config or .txp" and restart the machine. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
+
+The `.txp` is built to MultiCore's specification for it (T271). MultiCore plans the support for the release after its 0.3.0; no MultiCore has started this file yet, and the patches have not been run on a machine with MultiCore.
 
 ---
 
@@ -318,7 +331,7 @@ You need Docker. The build runs in Gideon's toolchain image `ghcr.io/gideonz/ris
     ./build.sh kickburn       # FlashPatch
     ./build.sh spiffy         # both
 
-The results are `Prkl_SoftPatch_<version>.ue2/.cfw` and `Prkl_FlashPatch_<version>.ue2/.cfw` in the repository root. The version comes from `software/application/versions.h`.
+The results are `Prkl_SoftPatch_<version>.ue2/.cfw`, `Prkl_FlashPatch_<version>.ue2/.cfw` and `Prkl_<version>.txp` in the repository root. The version comes from `software/application/versions.h`.
 
 - `./build.sh spiffy BRANDING=1` builds with the Commodore names. Remove the `output` and `result` folders of the targets first: object files do not notice the switch.
 - A patch must be rebuilt whenever the firmware changes. It carries a checksum of the firmware and refuses to start one that does not match.
