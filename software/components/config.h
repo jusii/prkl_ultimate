@@ -116,6 +116,21 @@ inline void cfg_set_default(t_cfg_definition *defs, uint8_t id, long int def)
     }
 }
 
+// Takes one item out of a table that has not been registered yet, for a
+// setting that exists on one board only. The item is then not stored, not
+// listed and not known to the API on the other board.
+inline void cfg_remove_item(t_cfg_definition *defs, uint8_t id)
+{
+    for (; defs->type != CFG_TYPE_END; defs++) {
+        if (defs->id == id && defs->type != CFG_TYPE_SEP) {
+            break;
+        }
+    }
+    for (; defs->type != CFG_TYPE_END; defs++) {
+        defs[0] = defs[1];
+    }
+}
+
 class ConfigPage;
 class ConfigStore;
 class ConfigurableObject;

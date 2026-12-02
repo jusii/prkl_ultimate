@@ -484,10 +484,16 @@ extern Overlay *overlay;
 static void set_board_texts_and_defaults(void)
 {
     static bool done = false;
-    if (done || !isCommodoreBoard()) {
+    if (done) {
         return;
     }
     done = true;
+    if (!isCommodoreBoard()) {
+#if U64 == 2
+        cfg_remove_item(u64_cfg, CFG_MODEL);
+#endif
+        return;
+    }
     iec_modes[1] = "C64U <-> Internal";
     iec_modes[3] = "C64U <-> External";
     speed_regs[2] = "C64U Turbo Registers";
@@ -3067,7 +3073,7 @@ void U64Config :: DetermineOverlaySettings(t_video_mode mode, t_hdmi_mode hdmimo
 #if U64 == 2
 int U64Config :: get_model(void)
 {
-    if(!BLINGBOARD_INSTALLED)
+    if(!isCommodoreBoard() || !BLINGBOARD_INSTALLED)
         return 0;
     return cfg->get_value(CFG_MODEL);
 }
