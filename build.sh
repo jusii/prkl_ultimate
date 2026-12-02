@@ -12,7 +12,17 @@ for i in "${!TARGETS[@]}"; do
     [ "${TARGETS[$i]}" = "all" ] && TARGETS[$i]="spiffy"
 done
 
-docker run --rm -v "$(pwd)":/__w ghcr.io/gideonz/riscv:latest make "${TARGETS[@]}"
+# The build asks git for the commit it puts into the firmware. In a git
+# worktree the repository's data is outside this folder, so the container gets
+# that folder too, read only.
+GIT_DATA=$(git rev-parse --path-format=absolute --git-common-dir)
+GIT_MOUNT=()
+case "$GIT_DATA" in
+    "$(pwd)"/*) ;;
+    *) GIT_MOUNT=(-v "$GIT_DATA":"$GIT_DATA":ro) ;;
+esac
+
+docker run --rm -v "$(pwd)":/__w "${GIT_MOUNT[@]}" ghcr.io/gideonz/riscv:latest make "${TARGETS[@]}"
 
 VERSION=$(sed -n 's/^#define[[:space:]]\+APPL_VERSION_NUMBER[[:space:]]\+"\([^"]*\)".*/\1/p' software/application/versions.h | head -n 1)
 
