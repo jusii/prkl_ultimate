@@ -610,6 +610,7 @@ ConfigItem :: ConfigItem(ConfigStore *s, t_cfg_definition *d)
         string = NULL;
     }
     enabled = true;
+    shown = true;
     reset();
 }
 

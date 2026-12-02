@@ -223,6 +223,8 @@ UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
     // Read once: the first user interface is made at start-up, and a changed
     // setting is not looked at again until the next start.
     setInterfaceStyle(cfg->get_value(CFG_USERIF_STYLE));
+    // The setting only switches the key hints in the logo banner
+    cfg->find_item(CFG_USERIF_PRKL_BANNER)->setShown(interfaceStyle()->logo_title);
 #endif
     effectuate_registered_settings();
 }

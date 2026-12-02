@@ -140,6 +140,7 @@ class ConfigItem
 {
 	t_change_hook hook;
 	bool enabled;
+    bool shown; // listed on its settings page; a hidden item is still stored and known to the API
     int  value;
     const uint8_t *order; // each enum value from min to max once, in list order; NULL lists by value
     char *string;
@@ -169,6 +170,8 @@ public:
     int  listPosition(int v);
     bool isEnabled(void) { return enabled; }
     void setEnabled(bool en) { enabled = en; }
+    bool isShown(void) { return shown; }
+    void setShown(bool s) { shown = s; }
 
     const char *get_item_altname() { if (altname.length()) { return altname.c_str(); } else { return get_item_name(); } }
     ConfigItem *set_item_altname(const char *n) { altname = n; return this; }

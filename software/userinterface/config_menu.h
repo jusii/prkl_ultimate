@@ -245,7 +245,9 @@ class BrowsableConfigStore: public Browsable
         if (children.get_elements() == 0) {
             IndexedList<ConfigItem *> *itemList = store->getItems();
             for (int i = 0; i < itemList->get_elements(); i++) {
-                children.append(new BrowsableConfigItem((*itemList)[i]));
+                if ((*itemList)[i]->isShown()) {
+                    children.append(new BrowsableConfigItem((*itemList)[i]));
+                }
             }
         }
         return &children;
