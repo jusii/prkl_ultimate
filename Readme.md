@@ -285,7 +285,7 @@ The style changes what is drawn and what the keys do, nothing else. The defaults
 
 There is one list of seven colour schemes in both styles. The first six are the ones the firmware always had; the seventh, "Standard Blue", is the blue of Gideon's firmware. "Ultimate Black" and the 128 scheme differ in one colour between the two firmwares, and that colour follows the style.
 
-In the Ultimate style there is no launcher, so the "PRKL ADDITIONS" and "LICENSE INFORMATION" pages and the hotkey labels in the banner are not shown.
+In the Ultimate style there is no launcher. The "PRKL ADDITIONS" and "LICENSE INFORMATION" pages are in the action menu (F5) under "Prkl", after the last entry of Gideon's firmware. There is no banner, so the "Prkl Banner Hotkeys" setting is not shown; the hotkeys work and are listed on the help screen (F3).
 
 ---
 
