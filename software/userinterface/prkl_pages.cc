@@ -7,9 +7,6 @@
 
 extern const char _license_text[];
 
-static const char additions_mouse[] =
-    "USB Mouse:     Joystick & Controllers\n";
-
 // Only where the logo banner is drawn
 static const char additions_banner[] =
     "Banner toggle: User Interface\n";
@@ -26,7 +23,9 @@ static const char additions_rest[] =
 
 void PrklPages :: show_additions(UserInterface *ui)
 {
-    mstring text(additions_mouse);
+    mstring text("USB Mouse:     ");
+    text += interfaceStyle()->mouse_page;
+    text += "\n";
     if (interfaceStyle()->logo_title) {
         text += additions_banner;
     }

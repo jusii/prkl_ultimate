@@ -49,6 +49,7 @@ struct InterfaceStyle {
     const char *ftp_name;           // name of the FTP entry in the root
     const char *flash_name;         // description of the flash disk
     const char *machine_tasks;      // heading of the reset and power actions
+    const char *mouse_page;         // where the USB mouse settings are
     const char *player_title;       // title line of the SID and MUS players, '#' = left as built
 };
 
@@ -82,6 +83,7 @@ inline const InterfaceStyle *ultimateInterfaceStyle(void)
         "Ftp",
         "Flash Disk",
         "C64 Machine",
+        "Joystick Settings",
         "  *** THE ULTIMATE C-64 ### PLAYER ***  ",
     };
     return &style;

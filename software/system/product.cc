@@ -49,6 +49,7 @@ static const InterfaceStyle style_c64u = {
     "FTP",
     "Internal Memory",
     "Power & Reset",
+    "Joystick & Controllers",
     "  *** THE C-64 ULTIMATE ### PLAYER ***  ",
 };
 
