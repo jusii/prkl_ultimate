@@ -22,11 +22,11 @@ bool isEliteBoard(void);
 //    of the settings, product names.
 //  - The style decides what is drawn and how keys act. It follows the board
 //    unless the "Interface Style" setting says otherwise.
-bool isCommodoreBoard(void);
-bool hasBlingBoard(void);
+// Only the U64-II build can meet a Commodore board. Every other product is
+// Gideon's and has his look; for those the answers are fixed, below.
 
 // One entry per look. The code that draws reads its texts and switches from
-// the entry in use; the two entries are in product.cc.
+// the entry in use.
 struct InterfaceStyle {
     bool launcher;                  // start screen: the launcher menu, else the file browser
     bool logo_title;                // two line logo title on the C64 screen
@@ -52,12 +52,56 @@ struct InterfaceStyle {
     const char *player_title;       // title line of the SID and MUS players, '#' = left as built
 };
 
+// "Ultimate": the look of Gideon's firmware. The C64U entry is in product.cc.
+inline const InterfaceStyle *ultimateInterfaceStyle(void)
+{
+    static const InterfaceStyle style = {
+        false,  // launcher
+        false,  // logo_title
+        false,  // bordered_windows
+        false,  // rounded_corners
+        false,  // grouped_settings
+        false,  // search_footer
+        false,  // search_licence_notice
+        true,   // own_telnet_scheme
+        6,      // black_status_color
+        0,      // c128_selected_rev
+        6,      // loader_scheme: Standard Blue
+        "UHTD",
+        "F1:         Page up\n"
+        "F3:         Help\n"
+        "F5:         Action Menu\n"
+        "F7:         Page down\n",
+        "Search Assembly64",
+        "",
+        "F1          Page Up\n"
+        "F7          Page Down\n"
+        "F3          Show this help text\n",
+        "F3=HELP",
+        "%#s\eJ DIR%c",
+        "Ftp",
+        "Flash Disk",
+        "C64 Machine",
+        "  *** THE ULTIMATE C-64 ### PLAYER ***  ",
+    };
+    return &style;
+}
+
 #define INTERFACE_STYLE_AUTO     0
 #define INTERFACE_STYLE_ULTIMATE 1
 #define INTERFACE_STYLE_C64U     2
 
+#if U64 == 2
+bool isCommodoreBoard(void);
+bool hasBlingBoard(void);            // the light board of the C64 Ultimate
 void setInterfaceStyle(int setting); // the stored setting; only the first call counts
 const InterfaceStyle *interfaceStyle(void);
+#else
+inline bool isCommodoreBoard(void) { return false; }
+inline bool hasBlingBoard(void) { return false; }
+inline void setInterfaceStyle(int) { }
+inline const InterfaceStyle *interfaceStyle(void) { return ultimateInterfaceStyle(); }
+#endif
 
 uint8_t getProductId();
 const char *getProductString();

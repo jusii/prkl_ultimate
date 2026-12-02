@@ -7,58 +7,21 @@
 #include "u64.h"
 #include "branding.h"
 
+#if U64 == 2
 // U64II_BLACKBOARD reads bit 0 set on Gideon's Elite II board and clear on the
 // board Commodore builds the C64 Ultimate on. No other product has the register.
 bool isCommodoreBoard(void)
 {
-#if U64 == 2
     return (U64II_BLACKBOARD & 1) == 0;
-#else
-    return false;
-#endif
 }
 
 bool hasBlingBoard(void)
 {
-#if U64 == 2
     return (BLINGBOARD_INSTALLED) != 0;
-#else
-    return false;
-#endif
 }
 
-// The two looks. "Ultimate" is Gideon's firmware, "C64U" the official firmware
-// of the Commodore 64 Ultimate.
-static const InterfaceStyle style_ultimate = {
-    false,  // launcher
-    false,  // logo_title
-    false,  // bordered_windows
-    false,  // rounded_corners
-    false,  // grouped_settings
-    false,  // search_footer
-    false,  // search_licence_notice
-    true,   // own_telnet_scheme
-    6,      // black_status_color
-    0,      // c128_selected_rev
-    6,      // loader_scheme: Standard Blue
-    "UHTD",
-    "F1:         Page up\n"
-    "F3:         Help\n"
-    "F5:         Action Menu\n"
-    "F7:         Page down\n",
-    "Search Assembly64",
-    "",
-    "F1          Page Up\n"
-    "F7          Page Down\n"
-    "F3          Show this help text\n",
-    "F3=HELP",
-    "%#s\eJ DIR%c",
-    "Ftp",
-    "Flash Disk",
-    "C64 Machine",
-    "  *** THE ULTIMATE C-64 ### PLAYER ***  ",
-};
-
+// "C64U": the look of the official firmware of the Commodore 64 Ultimate.
+// "Ultimate" is in product.h.
 static const InterfaceStyle style_c64u = {
     true,   // launcher
     true,   // logo_title
@@ -102,12 +65,13 @@ const InterfaceStyle *interfaceStyle(void)
 {
     switch (interface_style) {
     case INTERFACE_STYLE_ULTIMATE:
-        return &style_ultimate;
+        return ultimateInterfaceStyle();
     case INTERFACE_STYLE_C64U:
         return &style_c64u;
     }
-    return isCommodoreBoard() ? &style_c64u : &style_ultimate;
+    return isCommodoreBoard() ? &style_c64u : ultimateInterfaceStyle();
 }
+#endif
 
 // Longest supported product_name string is 17. Update below functions and callers if this increases!
 
