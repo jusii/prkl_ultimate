@@ -32,6 +32,7 @@
 #include "c1541.h"
 #include "subsys.h"
 #include "configio.h"
+#include "userinterface.h"
 
 extern "C" {
     #include "dump_hex.h"
@@ -52,6 +53,32 @@ bool smartMountCheckPath(Path* new_path) {
     if (!is_same)
         _last_path = *new_path;
     return is_same;
+}
+
+void appendRunAndMount(IndexedList<Action *> &list, Path *folder, Action *run, Action *mount)
+{
+    ConfigStore *ui = ConfigManager :: getConfigManager()->find_store((uint32_t)CFG_USERIF_STORE_ID);
+    int order = ui ? ui->get_value(CFG_USERIF_DISK_DEFAULT) : DISK_DEFAULT_MOUNT;
+
+    bool run_first;
+    switch (order) {
+    case DISK_DEFAULT_SMART:
+        // smart mount: check if new and last path are identical
+        run_first = !(folder && smartMountCheckPath(folder));
+        break;
+    case DISK_DEFAULT_RUN:
+        run_first = true;
+        break;
+    default:
+        run_first = false;
+    }
+    if (run && run_first) {
+        list.append(run);
+    }
+    list.append(mount);
+    if (run && !run_first) {
+        list.append(run);
+    }
 }
 
 /*********************************************************************/
@@ -85,23 +112,13 @@ int FileTypeD64 :: fetch_context_items(IndexedList<Action *> &list)
 
     if ((capabilities & CAPAB_DRIVE_1541_1) && can_mount) {
 
-        // smart mount: check if new and last path are identical
-        bool isSame = (node) && smartMountCheckPath(node->getPath());
-        if (!isSame) {
-            if (machine->exists()) {
-                list.append(new Action("Run Disk", runDisk_st, 0, ftype));
-                count++;
-            }
-            list.append(new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64, ftype));
+        Action *run = NULL;
+        if (machine->exists()) {
+            run = new Action("Run Disk", runDisk_st, 0, ftype);
+            count++;
         }
-        else
-        {
-            list.append(new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64, ftype));
-            if (machine->exists()) {
-                list.append(new Action("Run Disk", runDisk_st, 0, ftype));
-                count++;
-            }
-        }
+        appendRunAndMount(list, node ? node->getPath() : NULL, run,
+                new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64, ftype));
 
         list.append(new Action("Mount Disk Read Only", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64_RO, ftype));
         list.append(new Action("Mount Disk Unlinked", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_D64_UL, ftype));

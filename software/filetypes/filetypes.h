@@ -37,4 +37,8 @@ public:
 class Path;
 bool smartMountCheckPath(Path* newPath);
 
+// Appends "Run Disk" and "Mount Disk" to the menu of a disk image, in the order
+// the "Disk Image Default" setting asks for. 'run' is NULL where it is not offered.
+void appendRunAndMount(IndexedList<Action *> &list, Path *folder, Action *run, Action *mount);
+
 #endif /* FILEMANAGER_FILETYPES_H_ */

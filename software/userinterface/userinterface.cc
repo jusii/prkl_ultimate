@@ -140,6 +140,7 @@ static const char *cfg_save[]   = { "No", "Ask", "Yes" };
 static const char *navstyles[] = { "Quick Search", "WASD Cursors" };
 static const char *off_on[]    = { "Off", "On" };
 static const char *styles[]    = { "Auto", "Ultimate", "C64U" };
+static const char *disk_defaults[] = { "Smart", "Run Disk", "Mount Disk" };
 
 struct t_cfg_definition user_if_config[] = {
 #if U64
@@ -160,6 +161,8 @@ struct t_cfg_definition user_if_config[] = {
 
     { CFG_USERIF_CFG_SAVE,   CFG_TYPE_ENUM,   "Auto Save Config",      "%s", cfg_save, 0, 2, 1 },
     { CFG_USERIF_ULTICOPY_NAME, CFG_TYPE_ENUM, "Ulticopy Uses disk name", "%s", en_dis, 0, 1, 1 },
+    // Gideon's order is the default; set_board_defaults() changes it on a Commodore board
+    { CFG_USERIF_DISK_DEFAULT, CFG_TYPE_ENUM, "Disk Image Default",    "%s", disk_defaults, 0, 2, DISK_DEFAULT_MOUNT },
     { CFG_USERIF_FILENAME_OVERFLOW_SQUEEZE, CFG_TYPE_ENUM, "Filename overflow squeeze", "%s", filename_overflow_squeeze, 0, 3, 0 },
     { 0xFE, CFG_TYPE_SEP, "", "", NULL, 0, 0, 0 },
     { 0xFE, CFG_TYPE_SEP, "Temp Folder", "", NULL, 0, 0, 0 },
@@ -176,7 +179,6 @@ struct t_cfg_definition user_if_config[] = {
     { CFG_TYPE_END,           CFG_TYPE_END,    "", "", NULL, 0, 0, 0 }         
 };
 
-#if U64 == 2
 // The defaults follow the board, whatever the interface style
 static void set_board_defaults(void)
 {
@@ -186,9 +188,9 @@ static void set_board_defaults(void)
     }
     cfg_set_default(user_if_config, CFG_USERIF_NAVIGATION, 1);
     cfg_set_default(user_if_config, CFG_USERIF_COLORSCHEME, 0);
+    cfg_set_default(user_if_config, CFG_USERIF_DISK_DEFAULT, DISK_DEFAULT_SMART);
 #endif
 }
-#endif
 
 UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
 {
@@ -214,9 +216,7 @@ UserInterface :: UserInterface(const char *title, bool use_logo) : title(title)
     logo_color[1] = 2;
     customize();
 
-#if U64 == 2
     set_board_defaults();
-#endif
     register_store(CFG_USERIF_STORE_ID, "User Interface Settings", user_if_config);
     cfg->set_sort_order(SORT_ORDER_CFG_USERIF);
 #if U64 == 2

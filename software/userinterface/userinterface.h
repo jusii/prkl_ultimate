@@ -46,6 +46,14 @@
 #define CFG_USERIF_TEMP_USE_CACHE_SUBFOLDER 0x10
 #define CFG_USERIF_PRKL_BANNER 0x40 // prkl: kept clear of the upstream numbering
 #define CFG_USERIF_STYLE       0x41
+#define CFG_USERIF_DISK_DEFAULT 0x42
+
+// "Disk Image Default": which of "Run Disk" and "Mount Disk" is the first entry
+// in the menu of a disk image. Smart is the way of the C64 Ultimate: "Run Disk"
+// for the first image opened in a folder, "Mount Disk" for the next ones.
+#define DISK_DEFAULT_SMART 0
+#define DISK_DEFAULT_RUN   1
+#define DISK_DEFAULT_MOUNT 2
 
 typedef enum {
     e_keymap_default,

@@ -59,23 +59,13 @@ int FileTypeG64 :: fetch_context_items(IndexedList<Action *> &list)
     if(capabilities & CAPAB_DRIVE_1541_1) {
         C64 *machine = C64 :: getMachine();
 
-        // smart mount: check if new and last path are identical
-        bool isSame = (node) && smartMountCheckPath(node->getPath());
-        if (!isSame) {
-            if (machine->exists()) {
-                list.append(new Action("Run Disk", runDisk_st, 0, ftype));
-                count ++;
-            }
-            list.append(new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_G64, ftype));
+        Action *run = NULL;
+        if (machine->exists()) {
+            run = new Action("Run Disk", runDisk_st, 0, ftype);
+            count ++;
         }
-        else
-        {
-            list.append(new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_G64, ftype));
-            if (machine->exists()) {
-                list.append(new Action("Run Disk", runDisk_st, 0, ftype));
-                count ++;
-            }
-        }
+        appendRunAndMount(list, node ? node->getPath() : NULL, run,
+                new Action("Mount Disk", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_G64, ftype));
         list.append(new Action("Mount Disk Read Only", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_G64_RO, ftype));
         list.append(new Action("Mount Disk Unlinked", SUBSYSID_DRIVE_A, MENU_1541_MOUNT_G64_UL, ftype));
         count += 3;

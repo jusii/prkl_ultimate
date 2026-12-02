@@ -44,6 +44,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **"PRKL ADDITIONS"** page in the main menu, and hotkey labels in the banner. The labels can be switched off: User Interface, "Prkl Banner Hotkeys".
 - A build switch for the product names. See [Branding](#branding).
 - **Interface Style**: the menus as the official firmware has them, or as Gideon's own firmware has them. See [Interface Style](#interface-style).
+- **Disk Image Default** (User Interface): which entry comes first in the menu of a D64, D71, D81 or G64 image. "Smart" is what the official firmware does: "Run Disk" first for the first image you open in a folder, "Mount Disk" first for the next ones in the same folder. "Run Disk" and "Mount Disk" put that entry first every time. It takes effect at once.
 
 ### New in the 1.2.1 line
 
