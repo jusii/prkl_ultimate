@@ -7,7 +7,8 @@
 #include <stdint.h>
 
 #define ASSEMBLY_DEFAULT_PORT  80
-#define ASSEMBLY_URL_SEARCH    "/leet/search/aql?query="
+// Asks for the first 100 results. A plain "/leet/search/aql?query=" gets 20.
+#define ASSEMBLY_URL_SEARCH    "/leet/search/aql/0/100?query="
 // Room for the answer to a search: 100 results are 16 to 21 KB with the usual
 // names, and a service of the user's own may send more.
 #define ASSEMBLY_SEARCH_BODY   65536
