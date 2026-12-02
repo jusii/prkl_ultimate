@@ -690,7 +690,7 @@ int LedStripC64U :: hot_effectuate(ConfigItem *item)
 void LedStripC64U :: setup_config_menu(void)
 {
     ConfigGroup *grp = ConfigGroupCollection :: getGroup(GROUP_NAME_LEDS, SORT_ORDER_CFG_LEDS);
-    if (!BLINGBOARD_INSTALLED) { // No Bling Board
+    if (!hasBlingBoard()) { // No Bling Board
         grp->append(ConfigItem::heading("LED Strip (if installed)"));
     } else {
         grp->append(ConfigItem::heading("Case Lights"));

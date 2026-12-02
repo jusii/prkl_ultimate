@@ -996,14 +996,15 @@ U64Config :: U64Config() : SubSystem(SUBSYSID_U64)
                 cfg->set_value(CFG_SYSTEM_MODE, 1);
                 break;
 #if U64 == 2
+            // "C64U Model" is in the table on a Commodore board only; elsewhere these do nothing
             case 0x02: // ctrl-b
-                if (isCommodoreBoard()) cfg->set_value(CFG_MODEL, 0);
+                cfg->set_value(CFG_MODEL, 0);
                 break;
             case 0x13: // ctrl-s
-                if (isCommodoreBoard()) cfg->set_value(CFG_MODEL, 1);
+                cfg->set_value(CFG_MODEL, 1);
                 break;
             case 0x06: // ctrl-f
-                if (isCommodoreBoard()) cfg->set_value(CFG_MODEL, 2);
+                cfg->set_value(CFG_MODEL, 2);
                 break;
 #endif
             default:
@@ -3008,7 +3009,7 @@ void U64Config :: setup_config_menu(void)
 
     grp = ConfigGroupCollection :: getGroup("Machine Tweaks", SORT_ORDER_CFG_TWEAKS);
 #if U64 == 2
-    if (isCommodoreBoard()) {
+    if (cfg->find_item(CFG_MODEL)) {
         grp->append(cfg->find_item(CFG_MODEL));
     }
 #endif
@@ -3073,8 +3074,9 @@ void U64Config :: DetermineOverlaySettings(t_video_mode mode, t_hdmi_mode hdmimo
 #if U64 == 2
 int U64Config :: get_model(void)
 {
-    if(!isCommodoreBoard() || !BLINGBOARD_INSTALLED)
+    ConfigItem *model = cfg->find_item(CFG_MODEL);
+    if(!model || !hasBlingBoard())
         return 0;
-    return cfg->get_value(CFG_MODEL);
+    return model->getValue();
 }
 #endif

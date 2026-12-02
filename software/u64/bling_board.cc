@@ -571,7 +571,7 @@ void BlingBoard :: run(void)
         C64_GLYPH_DATA[i] = shiftlock_glyph[i];
     }
 
-    if (!BLINGBOARD_INSTALLED) { // No Bling Board: only the indicator on screen
+    if (!hasBlingBoard()) { // No Bling Board: only the indicator on screen
         install_high_irq(4, &BlingBoard :: irq_handler, this);
         BLING_RX_IRQEN = 1;
         while(1) {
