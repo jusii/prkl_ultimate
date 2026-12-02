@@ -96,8 +96,7 @@ C64_Subsys::C64_Subsys(C64 *machine)  : SubSystem(SUBSYSID_C64)
 	c64 = machine;
 	fm = FileManager :: getFileManager();
 	taskHandle = 0;
-
-	taskCategory = TasksCollection :: getCategory("C64 Machine", SORT_ORDER_C64); // renamed for the interface style below
+	taskCategory = NULL; // made with the task items, when the interface style is known
 }
 
 C64_Subsys::~C64_Subsys() {
@@ -109,8 +108,7 @@ C64_Subsys::~C64_Subsys() {
 
 void C64_Subsys :: create_task_items(void)
 {
-    // The interface style is not known yet when the category is made
-    taskCategory->setName(interfaceStyle()->machine_tasks);
+    taskCategory = TasksCollection :: getCategory(interfaceStyle()->machine_tasks, SORT_ORDER_C64);
     myActions.reset    = new Action("Reset C64", SUBSYSID_C64, MENU_C64_RESET);
     myActions.reboot   = new Action("Reboot C64", SUBSYSID_C64, MENU_C64_REBOOT);
     myActions.clearmem = new Action("Reboot (Clr Mem)", SUBSYSID_C64, MENU_C64_CLEARMEM);
