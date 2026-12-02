@@ -8,6 +8,9 @@
 
 #define ASSEMBLY_DEFAULT_PORT  80
 #define ASSEMBLY_URL_SEARCH    "/leet/search/aql?query="
+// Room for the answer to a search: 100 results are 16 to 21 KB with the usual
+// names, and a service of the user's own may send more.
+#define ASSEMBLY_SEARCH_BODY   65536
 #define ASSEMBLY_URL_PATTERNS  "/leet/search/aql/presets"
 #define ASSEMBLY_URL_ENTRIES   "/leet/search/entries"
 #define ASSEMBLY_URL_DOWNLOAD  "/leet/search/bin"
@@ -38,6 +41,7 @@ class Assembly
     void  close_connection(void);
     void  finish_request(mstring &request);
     JSON *take_response_json(void);
+    bool  too_large;
 public:
     Assembly();
     ~Assembly() {
@@ -50,6 +54,8 @@ public:
     void *get_user_context() { return response.userContext; }
     JSON *get_presets(void);
     JSON *send_query(const char *query);
+    // True when the last request got no result because the answer was larger than its buffer
+    bool  answer_too_large(void) { return too_large; }
     JSON *request_entries(const char *id, int cat);
     void  request_binary(const char *id, int cat, int idx);
     void  request_binary(const char *path, const char *filename);

@@ -8,14 +8,29 @@ extern "C" {
 }
 #include "json.h"
 
-typedef struct {
+#define HTTP_BODY_SIZE 16384
+
+// The body of an answer, collected in memory. It holds HTTP_BODY_SIZE bytes
+// unless it is made with a higher limit; then the buffer grows as data comes
+// in. An answer that does not fit sets 'overflow': what is in the buffer is
+// then cut off and must not be used as the answer.
+struct t_BufferedBody {
     int offset;
     int size;
-    uint8_t buffer[16384];
-} t_BufferedBody;
+    int capacity;
+    int limit;
+    bool overflow;
+    uint8_t *buffer;
+
+    t_BufferedBody(int limit = HTTP_BODY_SIZE);
+    ~t_BufferedBody();
+    bool reserve(int bytes); // room for this many bytes in all; false when over the limit
+};
 
 // Callbacks
 void collect_in_buffer(HTTPReqMessage *req, HTTPRespMessage *resp);
+// The same with a body that may grow to 'limit' bytes; for a callback of the caller's own
+void collect_in_buffer_up_to(HTTPReqMessage *req, int limit);
 //void write_to_temp(HTTPReqMessage *req, HTTPRespMessage *resp);
 
 int   read_socket(int socket_fd, HTTPReqMessage& response);
@@ -51,11 +66,11 @@ public:
     }
 
     char *get_response_string(void) {
-        if (!body) {
+        if (!body || !body->buffer) {
             return NULL;
         }
-        if (body->size > 16383) {
-            body->size = 16383;
+        if (body->size > body->capacity - 1) {
+            body->size = body->capacity - 1;
         }
         body->buffer[body->size] = 0;
         return (char *)body->buffer;

@@ -276,6 +276,10 @@ void AssemblySearchForm :: send_query(void)
             browser->state = deeper;
         }
         delete response;
+    } else if (assembly.answer_too_large()) {
+        browser->window->getScreen()->set_status("", browser->user_interface->color_status);
+        browser->user_interface->popup("Answer too large. Narrow the search.", BUTTON_OK);
+        refresh = true; // draw the form again where the message was
     } else {
         browser->window->getScreen()->set_status("** Connection FAILED **", 10);
     }

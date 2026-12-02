@@ -1,6 +1,7 @@
 //#include "attachment_writer.h"
 #include "http_request.h"
 #include "netdb.h"
+#include <stdlib.h>
 
 int HttpRequest :: connect_to_server(const char *hostname, uint16_t hostport)
 {
@@ -71,6 +72,48 @@ void HttpRequest :: recv_response(void)
     this->body->offset = 0;
 }
 
+t_BufferedBody :: t_BufferedBody(int limit)
+{
+    offset = 0;
+    size = 0;
+    overflow = false;
+    this->limit = (limit > HTTP_BODY_SIZE) ? limit : HTTP_BODY_SIZE;
+    capacity = HTTP_BODY_SIZE;
+    buffer = (uint8_t *)malloc(capacity);
+    if (!buffer) {
+        capacity = 0;
+    }
+}
+
+t_BufferedBody :: ~t_BufferedBody()
+{
+    free(buffer);
+}
+
+bool t_BufferedBody :: reserve(int bytes)
+{
+    if (bytes <= capacity) {
+        return true;
+    }
+    if (bytes > limit) {
+        return false;
+    }
+    int wanted = capacity ? capacity : HTTP_BODY_SIZE;
+    while (wanted < bytes) {
+        wanted *= 2;
+    }
+    if (wanted > limit) {
+        wanted = limit;
+    }
+    uint8_t *grown = (uint8_t *)realloc(buffer, wanted);
+    if (!grown) {
+        return false;
+    }
+    buffer = grown;
+    capacity = wanted;
+    return true;
+}
+
 void attachment_to_buffer(BodyDataBlock_t *block)
 {
     HTTPHeaderField *f;
@@ -84,6 +127,7 @@ void attachment_to_buffer(BodyDataBlock_t *block)
             // printf("--- Raw Data Start ---\n");
             body->offset = 0;
             body->size = 0;
+            body->overflow = false;
             break;
         case eSubHeader:
             // printf("--- SubHeader ---\n");
@@ -94,11 +138,14 @@ void attachment_to_buffer(BodyDataBlock_t *block)
             break;
         case eDataBlock:
             // printf("--- Data (%d bytes)\n", block->length);
-            if (block->length < (16384 - body->offset)) {
+            // One byte is kept free for the terminating zero. After a block
+            // was dropped nothing more is added: the rest would not join up.
+            if (!body->overflow && body->reserve(body->offset + block->length + 1)) {
                 memcpy(body->buffer + body->offset, block->data, block->length);
                 body->offset += block->length;
                 body->size += block->length;
             } else {
+                body->overflow = true;
                 printf("-> Ditched, buffer full.\n");
             }
             break;
@@ -112,13 +159,16 @@ void attachment_to_buffer(BodyDataBlock_t *block)
     }
 }
 
+void collect_in_buffer_up_to(HTTPReqMessage *req, int limit)
+{
+    t_BufferedBody *body = new t_BufferedBody(limit);
+    req->userContext = body;
+    setup_multipart(req, &attachment_to_buffer, body);
+}
+
 void collect_in_buffer(HTTPReqMessage *req, HTTPRespMessage *resp)
 {
-    t_BufferedBody *body = new t_BufferedBody;
-    req->userContext = body;
-    body->offset = 0;
-    body->size = 0;
-    setup_multipart(req, &attachment_to_buffer, body);
+    collect_in_buffer_up_to(req, HTTP_BODY_SIZE);
 }
 
 int read_socket(int socket_fd, HTTPReqMessage& response)
@@ -148,6 +198,9 @@ void get_response(int socket_fd, HTTPREQ_CALLBACK callback, HTTPReqMessage& resp
 
 JSON *convert_buffer_to_json(t_BufferedBody *body)
 {
+    if (body->overflow || !body->buffer) {
+        return NULL; // half an answer is no answer
+    }
     body->buffer[body->size] = 0;
     JSON *json = NULL;
     // A search answer can fill the 16 KB body buffer with short tokens (a home

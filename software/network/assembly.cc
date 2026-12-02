@@ -27,6 +27,7 @@ Assembly :: Assembly()
 {
     server = get_default_server();
     socket_fd = -1;
+    too_large = false;
 }
 
 SearchServer *Assembly :: get_default_server(void)
@@ -157,14 +158,22 @@ JSON *Assembly :: take_response_json(void)
     if (!body) {
         return NULL;
     }
+    too_large = body->overflow;
     JSON *json = convert_buffer_to_json(body);
     response.userContext = NULL;
     delete body;
     return json;
 }
 
+// The answer to a search is the one that can be large
+static void collect_search_answer(HTTPReqMessage *req, HTTPRespMessage *resp)
+{
+    collect_in_buffer_up_to(req, ASSEMBLY_SEARCH_BODY);
+}
+
 JSON *Assembly :: send_query(const char *query)
 {
+    too_large = false;
     mstring encoded;
     url_encode(query, encoded);
 
@@ -175,7 +184,7 @@ JSON *Assembly :: send_query(const char *query)
 
     if (connect_to_server() >= 0) {
         send(this->socket_fd, request.c_str(), request.length(), MSG_DONTWAIT);
-        get_response(socket_fd, collect_in_buffer, response);
+        get_response(socket_fd, collect_search_answer, response);
         close_connection();
 
         return take_response_json();
