@@ -1,0 +1,11 @@
+{
+  "name": "prkl",
+  "author": "jusii",
+  "base": {"product": "C64 Ultimate", "version": "1.2.1"},
+  "bits": [
+    {"idcode": "0362c093", "sha256": "d481e39167d3cc464f7d7acea01304c53ba0156aff94784b4a1745828d4dc763"},
+    {"idcode": "03631093", "sha256": "aef8a9da589b941cb52611dba902c76811f018e88d55d1b99dd69ae437905edc"}
+  ],
+  "esp_version": "1.14",
+  "esp_tested": "1.14"
+}

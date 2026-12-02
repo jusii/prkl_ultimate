@@ -50,5 +50,19 @@ for t in "${TARGETS[@]}"; do
     done
 done
 
+# The .txp is the firmware of the patches by itself, for the MultiCore boot
+# host. It is packed from the same ultimate.app the patches carry.
+for t in "${TARGETS[@]}"; do
+    case "$t" in
+        kickstart|kickburn|spiffy)
+            python3 tools/txp_pack.py pack --app target/u64ii/riscv/ultimate/result/ultimate.app \
+                --values tools/txp_prkl.json --version "$VERSION" --commit "$(git rev-parse HEAD)" \
+                --out "Prkl_${VERSION}.txp"
+            python3 tools/txp_pack.py check "Prkl_${VERSION}.txp"
+            break
+            ;;
+    esac
+done
+
 echo "Built version: $VERSION"
-ls -la Prkl_*_"${VERSION}".* INTERNAL_Prkl_*_"${VERSION}".* 2>/dev/null || true
+ls -la Prkl_*_"${VERSION}".* Prkl_"${VERSION}".txp INTERNAL_Prkl_*_"${VERSION}".* 2>/dev/null || true
