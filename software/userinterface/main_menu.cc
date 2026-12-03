@@ -15,6 +15,8 @@ extern "C" {
 #include "task_menu.h"
 #include "c64.h"
 #include "prkl_pages.h"
+#include "monitor_init.h"
+#include "subsys.h"
 
 extern StreamTextLog textLog; // the global log
 
@@ -177,6 +179,25 @@ int MainMenu :: handle_key(int c)
             return 0;
         case KEY_HOME:
             S_file_browser(NULL, this);
+            return 0;
+        case KEY_CTRL_O:
+            // The machine code monitor, as C=+O opens it in the file browser
+            if (get_machine_monitor_task) {
+                TaskMenu::ensure_task_actions_created(false);
+                Action *monitorAction = get_machine_monitor_task(SUBSYSID_U64);
+                if (!monitorAction) {
+                    monitorAction = get_machine_monitor_task(SUBSYSID_C64);
+                }
+                if (monitorAction) {
+                    SubsysCommand *cmd = new SubsysCommand(user_interface, monitorAction, "", "");
+                    cmd->execute(); // deletes itself
+                    int ret = (int)(user_interface->menu_response_to_action);
+                    if (user_interface->has_focus(this)) {
+                        draw();
+                    }
+                    return ret;
+                }
+            }
             return 0;
         case KEY_CTRL_L:
             reset_quick_seek();
