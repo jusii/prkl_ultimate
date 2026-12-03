@@ -72,7 +72,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 
 ### Differences from official 1.2.1 you may notice
 
-- **Power Off is C=+K**, not C=+O as in Spiffy's firmware and prkl 1.1.0. C=+O opens the machine code monitor from the file browser, as in the official firmware.
+- **Power Off is C=+K**, not C=+O as in Spiffy's firmware and prkl 1.1.0. C=+O opens the machine code monitor, as in the official firmware. There it works in the file browser only; in prkl it works in the main menu too.
 - Some things Gideon's code has and the official 1.2.1 build leaves out are switched on: the network interfaces are listed in the file browser (as in prkl 1.1.0), the Wi-Fi access point list scans again when it is empty, Wi-Fi comes up at start when the module is already connected, and the modem offers the "Turbo232" hardware mode.
 - The search opens with a box to pick the service, because there are two by default.
 - **A search lists up to 100 results**, as in Spiffy's firmware. The official firmware asks for the first 20. If an answer is larger than the firmware can hold, it says so instead of showing part of it.
@@ -317,7 +317,7 @@ They work while the menu is open.
 | C=+J | Swap joystick ports (a WASD mode stays selected) |
 | C=+L | Show the log |
 | HOME | Go to the home directory |
-| C=+HOME | Set the current directory as home |
+| C=+HOME | Set the current directory as home (a path of up to 79 characters) |
 
 On a USB keyboard, Ctrl stands in for C=.
 
