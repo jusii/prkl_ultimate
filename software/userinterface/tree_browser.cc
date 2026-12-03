@@ -594,12 +594,20 @@ int TreeBrowser :: handle_key(int c)
        case KEY_HOME: // home
             cd(user_interface->cfg->get_string(CFG_USERIF_HOME_DIR));
             break;
-       case KEY_CTRL_HOME: // set home
+       case KEY_CTRL_HOME: { // set home
+           // A path that does not fit the setting would be stored cut off,
+           // and HOME would then go nowhere without saying why.
+           ConfigItem *home = user_interface->cfg->find_item(CFG_USERIF_HOME_DIR);
+           if (home && (strlen(path->get_path()) > (size_t)home->definition->max)) {
+               user_interface->popup("Path too long for home directory", BUTTON_OK);
+               break;
+           }
            if (user_interface->popup("Set current dir as home dir?", BUTTON_OK | BUTTON_CANCEL) == BUTTON_OK) {
                user_interface->cfg->set_string(CFG_USERIF_HOME_DIR, (char*)path->get_path());
                user_interface->cfg->write();
            }
            break;
+       }
         case KEY_CTRL_K: // power OFF
         {
             SubsysCommand* cmd = new SubsysCommand(NULL, SUBSYSID_C64, MENU_C64_POWEROFF, (int)0, "", "");
