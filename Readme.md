@@ -166,7 +166,9 @@ A SoftPatch needs no way back: power off, power on.
 - **Register it once.** Select the file in MultiCore's file browser and register it. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
 - **The SoftPatch and the FlashPatch do nothing there.** Both show "Start the patch via config or .txp" and restart the machine. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
 
-The `.txp` is built to MultiCore's specification for it (T271). MultiCore plans the support for the release after its 0.3.0; no MultiCore has started this file yet, and the patches have not been run on a machine with MultiCore.
+The `.txp` is built to MultiCore's specification for it (T271). MultiCore plans the support for the release after its 0.3.0; no MultiCore has started this file yet.
+
+The patches were run on a machine with MultiCore 0.3.0 RC2, and both stopped as described. **One gap:** that MultiCore writes its record in flash only some time after its own program has first run, not when it is installed. Until then the patches do not see MultiCore and do not stop. So do not run the FlashPatch on a machine with MultiCore, whether it stops you or not: it would write over MultiCore's program.
 
 ---
 
