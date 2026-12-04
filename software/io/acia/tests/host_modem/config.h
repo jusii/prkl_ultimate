@@ -20,6 +20,8 @@ struct t_cfg_definition {
     int min, max;
     intptr_t def;
 };
+// prkl: the modem sets a default by board
+inline void cfg_set_default(t_cfg_definition *, uint8_t, long int) {}
 class ConfigStore {
 public:
     int get_value(uint8_t) { return 0; }
