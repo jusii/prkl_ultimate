@@ -66,8 +66,8 @@ public:
 #ifndef FLASH_EXTRA_PROTECTION
     int  Download(void); // Switch to download mode and setup flash
     int  Flash(const uint8_t *binary, uint32_t address, uint32_t length, EspDownloadCallback_t callback, void *context);
-#endif
     int  VerifyFlash(const uint8_t *binary, uint32_t address, uint32_t length); // after Flash: MD5 of the flash against the image
+#endif
     void AttachApplication(Esp32Application *app);
 
     DmaUART *uart;

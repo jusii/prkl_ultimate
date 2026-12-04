@@ -418,7 +418,6 @@ int Esp32 :: Flash(const uint8_t *binary, uint32_t address, uint32_t length, Esp
     printf("Programming ESP32 was a success!\n");
     return 0;
 }
-#endif // !FLASH_EXTRA_PROTECTION
 
 // Asks the loader for the MD5 of the flash at address..address+length and compares it with
 // that of the image. 0 when they are equal, -7 when the loader does not answer, -8 when they
@@ -449,6 +448,7 @@ int Esp32 :: VerifyFlash(const uint8_t *binary, uint32_t address, uint32_t lengt
     }
     return result;
 }
+#endif // !FLASH_EXTRA_PROTECTION
 
 #define PRINT_BOOT_MSG 0
 void Esp32 :: ReadRxMessage(void)
