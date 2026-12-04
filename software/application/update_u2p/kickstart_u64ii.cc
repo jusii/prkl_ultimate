@@ -9,11 +9,14 @@
 #include "wifi_cmd.h"
 #include "product.h"
 #include "usb_base.h"
-#include "rpc_dispatch.h"
 #include "w25q_flash.h"
 #include "multicore_guard.h"
 
 #define REQUIRED_FPGA_VERSION     0x26 // "126"
+// The Wi-Fi module firmware of the official release the patches sit on.
+// The patches never write the module, so this is the one they need.
+#define REQUIRED_ESP32_MAJOR      1
+#define REQUIRED_ESP32_MINOR      14
 
 extern uint32_t _ultimate_app_start;
 extern uint32_t _ultimate_app_end;
@@ -234,8 +237,8 @@ bool check_esp32(Window* window)
     if (module_detected == pdTRUE) {
         window_print(window, "ESP32:     %d.%d\n", major, minor);
 
-        if ((major != IDENT_MAJOR) || (minor != IDENT_MINOR)) {
-            window_print(window, "Incorrect ESP32 version: %d.%d required!\n", IDENT_MAJOR,IDENT_MINOR);
+        if ((major != REQUIRED_ESP32_MAJOR) || (minor != REQUIRED_ESP32_MINOR)) {
+            window_print(window, "Incorrect ESP32 version: %d.%d required!\n", REQUIRED_ESP32_MAJOR,REQUIRED_ESP32_MINOR);
             return false;
         }
         return true;
