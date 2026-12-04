@@ -44,7 +44,7 @@
 #if U64 == 2
 #define APPL_VERSION_NUMBER "1.2.1s2p20"
 #else
-#define APPL_VERSION_NUMBER "3.15"
+#define APPL_VERSION_NUMBER "3.15a"
 #endif
 #define APPL_RELEASE_TYPE RELEASE_TYPE_NORMAL
 #define BOOT_VERSION "V3.2"

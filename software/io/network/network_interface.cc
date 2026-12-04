@@ -5,9 +5,13 @@
 #include <string.h>
 #include <ctype.h>
 #include "lwip/dhcp.h"
+#include "lwip/prot/dhcp.h"
 #include "lwip/dns.h"
+#include "lwip/sockets.h"
 #include "lwip/apps/mdns.h"
 #include "filemanager.h"
+#include "route_select.h"
+#include "lwip_hooks.h"
 
 extern "C" {
 #include "dump_hex.h"
@@ -167,6 +171,8 @@ NetworkInterface :: ~NetworkInterface()
 	dhcp_stop(&my_net_if);
 	netif_set_down(&my_net_if);
 	netif_remove(&my_net_if);
+	// dhcp_stop() keeps the client attached and netif_remove() does not free it
+	dhcp_cleanup(&my_net_if);
 
 	// quick hack to perform update on the browser
 	FileManager :: getFileManager() -> sendEventToObservers(eRefreshDirectory, "/", "");
@@ -187,6 +193,9 @@ int NetworkInterface :: dhcp_change(ConfigItem *it)
     it->store->find_item(CFG_NET_GATEWAY)->setEnabled(enable_static);
     it->store->find_item(CFG_NET_NETMASK)->setEnabled(enable_static);
     it->store->find_item(CFG_NET_DNS)->setEnabled(enable_static);
+    // A hooked item is not marked for effectuate by ConfigItem :: setChanged, and this hook
+    // only updates the menu. Without this a change of "Use DHCP" alone was never applied.
+    it->store->set_need_effectuate();
     return 1;
 }
 
@@ -430,7 +439,10 @@ void NetworkInterface :: effectuate_settings(void)
                 // change at all, including the request that asked for this:
                 // applying these settings over REST answered nothing, because
                 // the answer went out on a connection it had just aborted.
-                if (!netif_dhcp_data(&my_net_if)) {
+                // dhcp_stop() leaves the client attached, in state OFF, so a
+                // client that is stopped counts as not running.
+                struct dhcp *client = netif_dhcp_data(&my_net_if);
+                if (!client || client->state == DHCP_STATE_OFF) {
                     dhcp_start(&my_net_if);
                 }
             } else {
@@ -457,6 +469,13 @@ void NetworkInterface :: getIpAddr(uint8_t *buf)
 void NetworkInterface :: getMacAddr(uint8_t *buf)
 {
 	memcpy(buf, &my_net_if.hwaddr, 6);
+}
+
+// The name netif_find() looks up, and so the one SO_BINDTODEVICE takes:
+// the interface's two letters followed by its number.
+void NetworkInterface :: getNetifName(char *name, int size)
+{
+	snprintf(name, size, "%c%c%u", my_net_if.name[0], my_net_if.name[1], my_net_if.num);
 }
 
 void NetworkInterface :: setIpAddr(uint8_t *buf)
@@ -490,6 +509,30 @@ bool NetworkInterface :: peekArpTable(uint32_t ipToQuery, uint8_t *mac)
     portEXIT_CRITICAL();
 
     return ret;
+}
+
+static int netif_is_wireless(const struct netif *n)
+{
+    NetworkInterface *ni = (NetworkInterface *)n->state;
+    return ni && ni->is_wireless();
+}
+
+extern "C" struct netif *ultimate_ip4_route_src(const ip4_addr_t *src, const ip4_addr_t *dest)
+{
+    return route_select(src, dest, netif_is_wireless);
+}
+
+bool NetworkInterface :: bindSocket(int socket)
+{
+    struct ifreq request;
+    memset(&request, 0, sizeof(request));
+
+    LOCK_TCPIP_CORE();
+    char *name = netif_index_to_name(netif_get_index(&my_net_if), request.ifr_name);
+    UNLOCK_TCPIP_CORE();
+
+    return name && lwip_setsockopt(socket, SOL_SOCKET, SO_BINDTODEVICE,
+                                  &request, sizeof(request)) == 0;
 }
 
 void NetworkInterface :: on_edit()

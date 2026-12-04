@@ -45,7 +45,7 @@ static const InterfaceStyle style_c64u = {
     "F5          Page Down\n"
     "F7          Show this help text\n",
     " F7=Help",
-    "%#s\eC DIR%c",
+    "%#s\eC %sDIR%c",
     "FTP",
     "Internal Memory",
     "Power & Reset",

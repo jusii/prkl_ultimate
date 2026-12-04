@@ -36,8 +36,11 @@ sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents
                             if (p / "tests" / "lib").is_dir()) / "tests" / "lib"))
 import bootstrap  # noqa: E402,F401
 import cli  # noqa: E402
+import pacing  # noqa: E402
 import ui_backend  # noqa: E402
-from telnet_backend import TelnetBackend, VT100Screen, innermost_frames  # noqa: E402
+from rest_backend import RestBackend  # noqa: E402
+from backend import innermost_frames  # noqa: E402
+from telnet_backend import TelnetBackend, VT100Screen  # noqa: E402
 from report import Failure, check, detail, suite_fail, suite_ok  # noqa: E402
 from selftest import expect  # noqa: E402
 
@@ -264,6 +267,27 @@ def run_checks() -> None:
                [(2, 7, 0, 9), (2, 7, 9, 34)])
         expect("the settings list's highlight", found[(2, 7, 9, 34)][1], "Video Configuration")
 
+    with check("over REST, a framed list's highlight is the entry in a colour of its own"):
+        screen = Screen()
+        frame(screen, rows=range(3, 10), first=4, last=36)
+        screen.text(4, "-- Peripherals --", 5)
+        for row, name in ((5, "Drive A Settings"), (6, "Tape Settings"), (7, "Printer Settings")):
+            screen.text(row, name, 5).foreground(row, 1, 5, 16)
+        screen.foreground(6, 7, 5, 13)
+        backend = rest_screen(screen)
+        expect("the popup's highlight, headers skipped", backend.framed_selections(),
+               {(3, 9, 4, 36): (1, "Tape Settings",
+                                 ["Drive A Settings", "Tape Settings", "Printer Settings"])})
+        # A two-entry list ties on colour; the colour seen before breaks the tie.
+        two = Screen()
+        frame(two, rows=range(3, 7), first=4, last=36)
+        two.text(4, "Yes", 5).foreground(4, 7, 5, 3).text(5, "No", 5).foreground(5, 1, 5, 2)
+        backend._body = two.body
+        expect("a two-entry list with the colour remembered", backend.framed_selections()[(3, 6, 4, 36)][1], "Yes")
+
+    with check("RestBackend has the F2 key the settings menu is opened with"):
+        expect("F2 is Shift+F1 on the matrix", ui_backend.KEY_ALIASES.get("F2"), ["left_shift", "f1"])
+
 
 PLAIN = "0;31;2"
 MARKED = "0;37;1"
@@ -279,6 +303,16 @@ def telnet_screen(cells: list[tuple[int, int, str, str]]) -> TelnetBackend:
     backend._drain_until_idle = lambda timeout: None
     backend.screen.feed(b"".join(f"\x1b[{row + 1};{column + 1}H\x1b[{sgr}m{text}".encode()
                                  for row, column, text, sgr in cells))
+    return backend
+
+
+def rest_screen(screen: Screen) -> RestBackend:
+    """A REST backend that reads `screen` as the menu_screen body."""
+    # Built without __init__, which would resolve a device.
+    backend = RestBackend.__new__(RestBackend)
+    backend.last_command = "<test>"
+    backend._framed_colour = None
+    backend._body = screen.body
     return backend
 
 
@@ -303,10 +337,99 @@ def frame(screen: Screen, rows: range, first: int, last: int) -> None:
         screen.chars[row * WIDTH + last] = ui_backend.BOX_VERTICAL
 
 
+class ScriptedRest(ui_backend.RestBackend):
+    """A RestBackend whose device is a script of menu_screen answers.
+
+    Built without the constructor, which talks to a device. `screens` is what
+    successive GET menu_screen requests return once the menu button has been
+    pressed: None for a 404, otherwise a Screen. The last entry repeats.
+    """
+
+    def __init__(self, screens: list) -> None:
+        self.last_command = "<test>"
+        self._cursor_colour = None
+        self._screens = list(screens)
+        self.menu_pressed = False
+        self.reads_after_press = 0
+
+    def _request(self, method: str, path: str, payload=None):
+        if path == ui_backend.MENU_BUTTON_PATH:
+            self.menu_pressed = True
+            return 200, b"{}"
+        if path == ui_backend.MENU_SCREEN_PATH:
+            if not self.menu_pressed:
+                return 404, b""
+            self.reads_after_press += 1
+            screen = self._screens.pop(0) if len(self._screens) > 1 else self._screens[0]
+            if screen is None:
+                return 404, b""
+            return 200, screen.body()
+        raise AssertionError(f"unexpected request {method} {path}")
+
+
+def monitor_window() -> Screen:
+    """What the overlay still shows the instant the menu reopens: the browser
+    title row, and under it the monitor window the previous UI left behind."""
+    screen = Screen().text(0, "*** Ultimate 64 Elite (V1.4F) 3.15 ***")
+    screen.text(3, "|MONITOR ASM $3370                     |", column=0)
+    for row in range(4, 22):
+        screen.text(row, f"|{0x3370 + row:04X} 00        BRK               [RAM]|", column=0)
+    screen.text(22, "|CPU7 $A:BAS $D:I/O $E:KRN VIC0 $0000  |", column=0)
+    return screen
+
+
+def browser() -> Screen:
+    screen = Screen().text(0, "*** Ultimate 64 Elite (V1.4F) 3.15 ***")
+    screen.text(1, "-" * 40, column=0)
+    screen.text(2, "Temp    RAM Disk               Ready", column=0)
+    screen.text(3, "Flash   Flash Disk             Ready", column=0)
+    screen.text(24, "/                              -F3=HELP-", column=0)
+    return screen
+
+
+def half_drawn() -> Screen:
+    """The browser has painted its top rows over the monitor window; the rest
+    of the window, its CPU footer included, is still on screen."""
+    screen = monitor_window()
+    fresh = browser()
+    for row in range(0, 8):
+        start = row * WIDTH
+        screen.chars[start:start + WIDTH] = fresh.chars[start:start + WIDTH]
+    return screen
+
+
+def run_menu_open_redraw_checks() -> None:
+    """Raising the menu must not return a screen the browser is still painting.
+
+    Observed on an Ultimate 64 in Overlay mode: `machine:menu_screen` answers
+    200 the moment the menu reopens, but the overlay's character matrix still
+    holds whatever the previous UI drew, and the file browser paints over it
+    row by row during the next few tens of milliseconds. A caller that reads
+    the screen in that window sees a monitor status line that is not there,
+    decides the monitor is already open, and types its next key at a browser.
+    """
+    with check("the menu-open wait returns the browser, not the window it is painting over"):
+        device = ScriptedRest([monitor_window(), half_drawn(), browser()])
+        device._raise_menu()
+        after = device.capture()
+        expect("first row the caller sees", after.lines[3].strip(),
+               browser().body()[3 * WIDTH:4 * WIDTH].decode().strip())
+        expect("status row the caller sees", after.lines[24].strip(),
+               "/                              -F3=HELP-")
+
+    with check("a menu that opened already drawn costs only the stability reads"):
+        device = ScriptedRest([browser()])
+        device._raise_menu()
+        expect("menu button pressed", device.menu_pressed, True)
+        # One read to see the menu answer, then the reads that prove it stable.
+        expect("reads spent", device.reads_after_press <= 1 + pacing.SETTLE_STABLE_SAMPLES + 1, True)
+
+
 def main() -> int:
     cli.device_free_arguments(__doc__)
     try:
         run_checks()
+        run_menu_open_redraw_checks()
     except Failure as exc:
         suite_fail("ui_backend_parse_test", str(exc))
         return 1

@@ -19,11 +19,11 @@ from collections.abc import Sequence
 import interactions
 import pacing
 import screens as screen_spool
-import re
 import select
 import socket
 import time
-from backend import (Backend, FRAME_CHARS, Snapshot, strip_frame)
+from backend import (Backend, FRAME_CHARS, Frame, Snapshot, framed_list_selections,
+                     strip_frame)
 
 
 # Screen_VT100 serves a 60x24 Telnet session, not the physical 40x25 display.
@@ -77,8 +77,12 @@ TELNET_KEY_BYTES: dict[str, bytes] = {
     # keyboard_vt100.cc getch(), e_esc_idle case).
     "ARROW_LEFT": b"`",
     "CTRL_B": b"\x02",
+    "CTRL_D": b"\x04",
     "CTRL_E": b"\x05",
     "CTRL_O": b"\x0f",
+    "CTRL_P": b"\x10",
+    "CTRL_R": b"\x12",
+    "CTRL_X": b"\x18",
     "CBM_B": b"\x1bb",
     "CBM_1": b"\x1b1",
     "CBM_9": b"\x1b9",
@@ -94,6 +98,8 @@ TELNET_KEY_BYTES: dict[str, bytes] = {
     "CBM_X": b"\x18",
     # KEY_CTRL_I is $09, which the VT100 driver also passes through as itself.
     "CBM_I": b"\x09",
+    # KEY_CTRL_P is $10, passed through as itself: PETSCII filename presentation.
+    "CBM_P": b"\x10",
     # A bare ESC, as a terminal sends for the ESC key; the VT100 driver delivers
     # it after VT100_ESCAPE_ALONE_MS with nothing following (keyboard_vt100.cc
     # getch()). A trailing byte would now arrive as its own keystroke.
@@ -114,35 +120,6 @@ TELNET_KEY_BYTES: dict[str, bytes] = {
     "SELECT_ALL": b"\x01",
     "SHIFT_DEL": b"\x1b[2~",
 }
-
-
-# A lookahead, so two boxes side by side that share a corner are both found.
-FRAME_EDGE = re.compile(r"(?=(\+-{2,}\+))")
-
-Frame = tuple[int, int, int, int]
-
-
-def innermost_frames(rows: Sequence[str]) -> list[Frame]:
-    """(top, bottom, left, right) of every box drawn with + and - that holds no other box.
-
-    The alternate character set draws a window's corners and edges, which
-    ALT_CHARSET_MAP turns into + and -. A popup is drawn over the browser's frame,
-    so it is the one box inside it; a C64 Ultimate draws three panels side by side
-    and puts its settings list in the middle one.
-    """
-    boxes: list[Frame] = []
-    for top, row in enumerate(rows):
-        for edge in FRAME_EDGE.finditer(row):
-            left, right = edge.start(), edge.start() + len(edge.group(1)) - 1
-            for bottom in range(top + 1, len(rows)):
-                below = rows[bottom]
-                if len(below) > right and below[left] == "+" and below[right] == "+" \
-                        and set(below[left + 1:right]) == {"-"}:
-                    boxes.append((top, bottom, left, right))
-                    break
-    return [box for box in boxes if not any(
-        other != box and box[0] <= other[0] and other[1] <= box[1]
-        and box[2] <= other[2] and other[3] <= box[3] for other in boxes)]
 
 
 class VT100Screen:
@@ -299,10 +276,20 @@ class VT100Screen:
             self.x = self.width - 1
 
 
+# How long the stream must stay quiet before an ordinary keystroke's redraw is
+# taken as finished. A cartridge redraws after its echo has already gone quiet,
+# so the gap that fits a whole machine ends the wait too early there and the
+# caller reads the screen as it was before the key. Measured on a U2+L in a C64
+# Ultimate: a second nibble typed into a hex byte landed in memory and on the
+# device's own screen, while the suite read the row from before the keypress.
+CARTRIDGE_TELNET_IDLE_GAP_SECONDS = pacing._seconds(
+    "U64_UI_TELNET_IDLE_GAP_CARTRIDGE", 0.6)
+
+
 class TelnetBackend(Backend):
     def __init__(
         self, host: str, port: int, password: str | None = None, timeout: float = 5.0,
-        width: int = WIDTH, height: int = HEIGHT,
+        width: int = WIDTH, height: int = HEIGHT, cartridge: bool = False,
     ) -> None:
         # Kept so this backend can ask the device what it is; see
         # Backend.machine. The identity is the device's, not the transport's.
@@ -318,6 +305,10 @@ class TelnetBackend(Backend):
         self.screen = VT100Screen(width=width, height=height)
         self.last_command = "<connect>"
         self._last_drain_bytes = 0
+        # A cartridge redraws after its echo has gone quiet, so it needs the
+        # longer quiet window; see CARTRIDGE_TELNET_IDLE_GAP_SECONDS.
+        self._idle_gap_seconds = (CARTRIDGE_TELNET_IDLE_GAP_SECONDS if cartridge
+                                  else pacing.TELNET_IDLE_GAP_SECONDS)
         self._drain_until_idle(timeout=timeout)
         if self.screen.saw_password_prompt():
             if password is None:
@@ -472,28 +463,9 @@ class TelnetBackend(Backend):
         headers ("-- Peripherals --") and blank rows are not entries.
         """
         self._drain_until_idle(timeout=self.timeout)
-        rows = self.screen.rows()
-        found: dict[Frame, tuple[int, str, list[str]]] = {}
-        for frame in innermost_frames(rows):
-            top, bottom, left, right = frame
-            entries: list[tuple[str, str]] = []
-            for row in range(top + 1, bottom):
-                inner = rows[row][left + 1:right]
-                text = inner.strip()
-                if not text or text.startswith("--"):
-                    continue
-                column = left + 1 + len(inner) - len(inner.lstrip())
-                entries.append((text, self.screen.colours[row][column]))
-            tally: dict[str, int] = {}
-            for _text, sgr in entries:
-                tally[sgr] = tally.get(sgr, 0) + 1
-            odd = [index for index, (_text, sgr) in enumerate(entries) if tally[sgr] == 1]
-            if len(odd) != 1 and self._framed_sgr is not None:
-                # A tie, as in a two-entry list: the colour a highlight was seen in before.
-                odd = [index for index, (_text, sgr) in enumerate(entries) if sgr == self._framed_sgr]
-            if len(odd) == 1 and len(entries) > 1:
-                self._framed_sgr = entries[odd[0]][1]
-                found[frame] = (odd[0], entries[odd[0]][0], [text for text, _sgr in entries])
+        found, self._framed_sgr = framed_list_selections(
+            self.screen.rows(), lambda row, column: self.screen.colours[row][column],
+            self._framed_sgr)
         return found
 
     def selection_and_rows(
@@ -545,10 +517,12 @@ class TelnetBackend(Backend):
         self._send(ch.encode("ascii"), ch)
         return self.capture()
 
-    def send_text(self, text: str, label: str) -> Snapshot:
+    def send_text(self, text: str, label: str, *, settle: bool = True) -> Snapshot:
+        # Settling waits TELNET_SETTLE_GAP_SECONDS of silence, which only a
+        # command that commits needs; text typed into a field redraws once.
         self.last_command = label
         self._expect_redraw = True
-        self._expect_settle = True
+        self._expect_settle = settle
         self._send(text.encode("ascii"), label)
         return self.capture()
 
@@ -659,7 +633,7 @@ class TelnetBackend(Backend):
                     # vary with screen content. For settled commands, wait for a
                     # longer quiet period, bounded by the caller's timeout.
                     idle_needed = (pacing.TELNET_SETTLE_GAP_SECONDS if expecting_settle
-                                   else pacing.TELNET_IDLE_GAP_SECONDS)
+                                   else self._idle_gap_seconds)
                     if now - last_data >= idle_needed:
                         self._last_drain_bytes = drained
                         return

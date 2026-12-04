@@ -145,7 +145,9 @@ API_DOC(PUT, machine, pause,
     DESCRIPTION("Halts the 6510 by holding DMA. The video output freezes on the frame that was "
                 "being drawn and the machine stays halted until `machine:resume`. Memory can "
                 "still be read and written while paused, which is what makes this useful before "
-                "a large `machine:readmem`.")
+                "a large `machine:readmem`. While the on-device menu holds the machine, it is "
+                "halted already and this does nothing; the machine runs again when the menu "
+                "closes, so pause after that to keep it halted.")
     PATH("/v1/machine:pause", "pauseMachine", "")
     RESPONSE("200", "application/json", "ErrorResponse", "The CPU is halted.", "")
     RESPONSE_ERROR("423", "Could not obtain lock of subsystem", "")
@@ -163,7 +165,8 @@ API_DOC(PUT, machine, resume,
     TAG("Machine")
     SUMMARY("Resume the CPU")
     DESCRIPTION("Releases the DMA hold that `machine:pause` applied. Calling it on a machine that "
-                "is not paused does nothing and is not an error.")
+                "is not paused does nothing and is not an error. While the on-device menu holds the "
+                "machine it stays halted, and runs again when the menu closes.")
     PATH("/v1/machine:resume", "resumeMachine", "")
     RESPONSE("200", "application/json", "ErrorResponse", "The CPU is running.", "")
     RESPONSE_ERROR("423", "Could not obtain lock of subsystem", "")
@@ -657,3 +660,44 @@ API_CALL(GET, machine, heap, NULL, ARRAY( {  }))
     resp->json->add("total", (int)configTOTAL_HEAP_SIZE);
     resp->json_response(HTTP_OK);
 }
+
+#ifdef HEAP_TRACK
+// Where the leak is, as opposed to whether there is one. Present only in a
+// build made with EXTRA_DEFINES=-DHEAP_TRACK=1; see software/system/heap_track.h.
+//
+// Read these differentially: reset, exercise the device, read, exercise it
+// again, read again. An allocation that is live is not one that is leaked, and
+// only the growth between two identical rounds separates them.
+#include "heap_track.h"
+
+#define HEAP_TRACK_REPORT_CALLERS 48
+
+API_CALL(PUT, machine, heap_allocations_reset, NULL, ARRAY( {  }))
+{
+    heap_track_reset();
+    resp->json_response(HTTP_OK);
+}
+
+API_CALL(GET, machine, heap_allocations, NULL, ARRAY( {  }))
+{
+    static HeapTrackCaller_t callers[HEAP_TRACK_REPORT_CALLERS];
+    HeapTrackTotals_t totals;
+    char buf[64];
+
+    int n = heap_track_report(callers, HEAP_TRACK_REPORT_CALLERS, &totals);
+    JSON_List *caller_list = JSON::List();
+    resp->json->add("caller", caller_list);
+    for (int i = 0; i < n; i++) {
+        // small_printf has no %lu, so every field is printed as %d or %p.
+        sprintf(buf, "%d allocations %d bytes ra %p", (int)callers[i].blocks,
+                (int)callers[i].bytes, callers[i].caller);
+        caller_list->add(buf);
+    }
+    resp->json->add("live_allocations", (int)totals.live_blocks);
+    resp->json->add("live_bytes", (int)totals.live_bytes);
+    resp->json->add("distinct_callers", n);
+    // Non-zero means the table dropped records and is under-reporting.
+    resp->json->add("evicted", (int)totals.evicted);
+    resp->json_response(HTTP_OK);
+}
+#endif

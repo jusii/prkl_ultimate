@@ -15,6 +15,7 @@ from report import Failure
 from api import UltimateApi
 from av_stream import AvStreamCapture
 from selftest import expect
+import errno
 import health
 import json
 import os
@@ -661,6 +662,25 @@ def av_capture_leaves_a_recorder_owned_stream_running() -> str:
     return "one stream left to the recorder, one armed and given back"
 
 
+@case(2, "OBS-8.3", "OBS-8.4")
+def a_packet_queued_before_the_window_closed_is_still_read() -> str:
+    """A capture that was descheduled past its window still sees what arrived.
+
+    The window is wall-clock. A packet already sitting in the socket arrived
+    inside it, so reading it after the deadline must not read as a stream that
+    was not arriving, or a stalled capture arms a stream the recorder owns.
+    """
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        with UdpSender("127.0.0.1", sock.getsockname()[1]) as sender:
+            sender.send(audio_packets(0, 1))
+            got = list(streams.receive([sock], {"127.0.0.1"}, 0.0))
+    expect("the queued packet is read with no time left", [m for *_, m in got],
+           [True])
+    return "a packet queued before the deadline is read after it"
+
+
 @case(2, "OBS-8.4", "OBS-8.5", "OBS-8.26", "OBS-14.3")
 def a_second_sender_is_counted_and_never_stopped() -> str:
     """Another machine on the same group is filtered out, not silenced.
@@ -676,7 +696,16 @@ def a_second_sender_is_counted_and_never_stopped() -> str:
         try:
             port = sock.getsockname()[1]
             mine = UdpSender("127.0.0.1", port, source="127.0.0.1")
-            other = UdpSender("127.0.0.1", port, source="127.0.0.2")
+            try:
+                other = UdpSender("127.0.0.1", port, source="127.0.0.2")
+            except OSError as error:
+                if error.errno != errno.EADDRNOTAVAIL:
+                    raise
+                # Linux answers for all of 127/8; macOS has only 127.0.0.1 on
+                # lo0 until `ifconfig lo0 alias 127.0.0.2` adds the second.
+                mine.close()
+                raise Skipped(f"127.0.0.2 cannot be bound ({error}); "
+                              "add it as a loopback alias") from error
             mine.send(video_packets(1, 0, pattern=1)[:2])
             other.send(video_packets(9, 500, pattern=9)[:2])
             mine.close()
@@ -956,7 +985,7 @@ def a_still_is_the_frame_the_recording_holds_at_that_position() -> str:
             completed = subprocess.run(
                 ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                  "-i", path, "-vf", f"select=eq(n\\,{entry['frame']})",
-                 "-vsync", "0", "-frames:v", "1", extracted],
+                 "-fps_mode", "passthrough", "-frames:v", "1", extracted],
                 capture_output=True, text=True, timeout=120, check=False)
             if completed.returncode != 0 or not os.path.exists(extracted):
                 raise Failure(f"frame {entry['frame']} could not be extracted: "

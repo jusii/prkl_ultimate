@@ -65,6 +65,7 @@ software/api/tests/inputApiStateTest
 software/io/usb/tests/keyboardC64ClearTest
 software/io/usb/tests/usbHidKeyboardTest
 software/io/usb/tests/usbHidMouseTest
+software/io/usb/tests/usbHidParserFaultsTest
 software/io/usb/tests/usbHidSelectionTest
 software/io/usb/tests/usbKeyboardQueueTest
 software/io/usb/tests/vt100EscapeTest
@@ -293,6 +294,7 @@ tools/swap
 tools/c64/*.prg
 software/6502/sidcrt/target
 software/io/command_interface/tests/paletteCommandTest
+software/io/command_interface/tests/uciDeferralTest
 software/io/rtc/tests/timezonesTest
 software/io/c64/tests/build
 *.d
@@ -307,6 +309,9 @@ software/u64ctrl/build/
 python/grab*
 fpga/cpu_unit/rvlite/vhdl_source/bootrom_pkg_u2.vhd
 fpga/cpu_unit/rvlite/vhdl_source/bootrom_pkg_u2_loader.vhd
+
+# Python bytecode cache
+__pycache__/
 .gstack/
 
 /u64ii/

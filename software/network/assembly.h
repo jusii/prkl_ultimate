@@ -41,7 +41,7 @@ class Assembly
     int   connect_to_server(void);
     void  close_connection(void);
     void  finish_request(mstring &request);
-    JSON *take_response_json(void);
+    JSON *receive_json(HTTPREQ_CALLBACK collect = collect_in_buffer);
     bool  too_large;
 public:
     Assembly();

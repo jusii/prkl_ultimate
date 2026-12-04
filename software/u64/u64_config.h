@@ -113,7 +113,7 @@ class U64Config : public ConfigurableObject, ObjectWithMenu, SubSystem
     static void reset_task(void *a);
     void run_reset_task();
     static void show_mapping(uint8_t *base, uint8_t *mask, uint8_t *split, int count);
-    static void DetectSidImpl(uint8_t *buffer) __attribute__ ((section ("detect_sid"), used));
+    static bool DetectSidImpl(uint8_t *buffer) __attribute__ ((section ("detect_sid"), used));
     static void S_SetupDetectionAddresses();
     static void S_RestoreDetectionAddresses();
     static int S_SidDetector(int &sid1, int &sid2);
@@ -153,6 +153,8 @@ public:
     static void pushPowerOnMode(void);
     static int setWakeOnWifi(ConfigItem *it);
     static void pushWakeOnWifi(void);
+    static int setRecoveryUrl(ConfigItem *it);
+    static void pushRecoveryUrl(void);
 #endif
     static int setCpuSpeed(ConfigItem *it);
 
@@ -161,7 +163,7 @@ public:
     static void get_sid_addresses(ConfigStore *cfg, uint8_t *base, uint8_t *mask, uint8_t *split);
     static void fix_splits(uint8_t *base, uint8_t *mask, uint8_t *split);
     static void list_palettes(ConfigItem *it, IndexedList<char *>& strings);
-    static void get_palette_rgb(uint8_t rgb[16][3]);
+    static uint16_t get_palette_rgb(uint8_t rgb[16][3]);
     static void set_palette_rgb(const uint8_t rgb[16][3]);
     static void set_palette_color(uint8_t index, const uint8_t rgb[3]);
     static void reset_palette();

@@ -58,6 +58,7 @@ TreeBrowser :: TreeBrowser(UserInterface *ui, Browsable *root) : UIObject(ui)
     has_border = false;
     use_ui_focus_stack = true;
     pick_mode = PICK_NONE;
+    ignore_tool_shortcuts = false;
     picked = false;
 
     if(!state) {
@@ -319,18 +320,10 @@ void TreeBrowser :: checkFileManagerEvent(void)
                 state->refresh = true;
             }
             if (match_dir) {
-                // Reload rather than unlinking the entry. IndexedList::remove()
-                // only drops the pointer, and a BrowsableDirEntry owns a
-                // FileInfo, a FileType, its generated FAT name and a
-                // FileManager path reference, so unlinking stranded all of it --
-                // about 300 bytes and one path handle for every file that
-                // disappeared under an open browser. Deleting it here instead
-                // is not safe either: this state's under_cursor, and on some
-                // paths a deeper state's node, still point at it. reload()
-                // already frees the children through killChildren() and
-                // rebuilds the list from the filesystem, and do_refresh() runs
-                // it before anything reads under_cursor again. It is also what
-                // eNodeAdded above does with the same list.
+                // Reload rather than unlink: IndexedList::remove() only drops
+                // the pointer, stranding the entry's owned FileInfo/FileType
+                // /FAT name/path ref. Deleting isn't safe either: under_cursor
+                // still points at it until reload()+do_refresh() replace it.
                 st->needs_reload = true;
             }
             break;
@@ -428,6 +421,13 @@ int TreeBrowser :: handle_key(int c)
             case KEY_MENU:
                 picked = false;
                 return MENU_CLOSE;
+            case KEY_CTRL_O:
+            case KEY_CTRL_R:
+            case KEY_CTRL_I:
+                if (ignore_tool_shortcuts) {
+                    return 0;
+                }
+                break;
             default:
                 break;
         }
@@ -476,22 +476,10 @@ int TreeBrowser :: handle_key(int c)
             ret = swap_interface_type(user_interface);
             break;
         case KEY_CTRL_R: {
-            // C=+R resets the C64 from the browser, the same key the machine
-            // code monitor uses for it. This is a keyboard route to an action
-            // the browser already offers: C64_Subsys registers it as the task
-            // menu's "Reset C64", and the REST route issues the same command.
-            //
-            // No ownership handling belongs here. MENU_C64_RESET releases the
-            // user interface's hold on the machine, unfreezes it and resets
-            // it, in that order, inside C64_Subsys::executeCommand. The
-            // machine code monitor open-codes that same order only because it
-            // has to return an exit code and delete itself before the reset
-            // can happen, which the browser has no equivalent of.
-            //
-            // There is no confirmation, for the same reason C=+I has none: the
-            // task menu's own Reset C64 is on this screen and unconfirmed, so
-            // guarding the keyboard route more heavily than the menu route to
-            // the identical action would be inconsistent.
+            // C=+R routes to the same "Reset C64" action the task menu and
+            // REST already offer; MENU_C64_RESET releases/unfreezes/resets
+            // itself in C64_Subsys::executeCommand. No confirmation, matching
+            // that unconfirmed task-menu route (as C=+I also has none).
             reset_quick_seek();
             SubsysCommand *cmd = new SubsysCommand(user_interface, SUBSYSID_C64,
                                                    MENU_C64_RESET, 0);
@@ -571,6 +559,12 @@ int TreeBrowser :: handle_key(int c)
         	break;
         case KEY_CTRL_J: // joyswap
             ret = swap_joystick();
+            break;
+        case KEY_CTRL_P: // PETSCII filename presentation
+            reset_quick_seek();
+            user_interface->cfg->set_value(CFG_USERIF_CBM_NAMES, !user_interface->cbm_names);
+            user_interface->cfg->effectuate();
+            state->refresh = true;
             break;
         case KEY_RETURN: // CR = select
             reset_quick_seek();
@@ -655,7 +649,7 @@ bool TreeBrowser :: perform_quick_seek(void)
     int num_el = state->children->get_elements();
     for(int i=0;i<num_el;i++) {
     	Browsable *t = (*state->children)[i];
-        if(t && pattern_match(quick_seek_string, t->getDisplayName(), false)) {
+        if(t && pattern_match(quick_seek_string, t->getDisplayName(user_interface), false)) {
 			state->move_to_index(i);
 			return true;
 		}
@@ -695,8 +689,18 @@ void TreeBrowser::paste(void)
 {
     printf("Going to paste %d files from path %s\n", clipboard.getNumberOfFiles(), clipboard.getPath());
 
-    fm->deregisterObserver(observerQueue);
     int items = clipboard.getNumberOfFiles();
+    if (!items) {
+        return;
+    }
+    FileInfo info(128);
+    if (fm->is_path_valid(getPath(), &info) && info.fs && !info.fs->is_writable()) {
+        user_interface->popup(items > 1 ? "Mount not writable.\nAborted." : "Mount not writable", BUTTON_OK);
+        state->refresh = true;
+        return;
+    }
+
+    fm->deregisterObserver(observerQueue);
     user_interface->show_progress("Copying...", items);
     for (int i = 0; i < items; i++) {
         const char *fn = clipboard.getFileNameByIndex(i);
@@ -704,10 +708,13 @@ void TreeBrowser::paste(void)
         if (res != FR_OK) {
             user_interface->hide_progress(); // temporarily
             printf("Error while copying: %s %s to %s\n", FileSystem::get_error_string(res), fn, this->getPath());
-            int resp = user_interface->popup("Copy error occurred. Continue?", BUTTON_YES | BUTTON_NO);
+            char message[64];
+            bool more = (i + 1 < items);
+            sprintf(message, "%s%s", FileSystem::get_error_string(res), more ? "\nContinue?" : "");
+            int resp = user_interface->popup(message, more ? BUTTON_YES | BUTTON_NO : BUTTON_OK);
             user_interface->show_progress("Copying...", items); // show it again
             user_interface->update_progress(0, i); // set back to original fill
-            if (resp == BUTTON_NO)
+            if (resp != BUTTON_YES)
                 break;
         }
         user_interface->update_progress(0, 1);
@@ -733,6 +740,12 @@ void TreeBrowser::delete_selected(void)
     if (!items) {
         return;
     }
+    FileInfo info(128);
+    if (fm->is_path_valid(getPath(), &info) && info.fs && !info.fs->is_writable()) {
+        user_interface->popup("Mount not writable", BUTTON_OK);
+        state->refresh = true;
+        return;
+    }
     char buffer[40];
     sprintf(buffer, "Delete %d file%s?", items, (items > 1) ? "s" : "");
     int resp = user_interface->popup(buffer, BUTTON_YES | BUTTON_NO);
@@ -749,10 +762,12 @@ void TreeBrowser::delete_selected(void)
             FRESULT res = fm->delete_recursive(path, t->getName());
             if (res != FR_OK) {
                 user_interface->hide_progress(); // temporarily
-                int resp = user_interface->popup("Delete error occurred. Continue?", BUTTON_YES | BUTTON_NO);
+                bool more = (deleted + 1 < items);
+                sprintf(buffer, "%s%s", FileSystem::get_error_string(res), more ? "\nContinue?" : "");
+                int resp = user_interface->popup(buffer, more ? BUTTON_YES | BUTTON_NO : BUTTON_OK);
                 user_interface->show_progress("Deleting...", items); // show it again
                 user_interface->update_progress(0, deleted); // set back to original fill
-                if (resp == BUTTON_NO)
+                if (resp != BUTTON_YES)
                     break;
             }
             user_interface->update_progress(0, 1);

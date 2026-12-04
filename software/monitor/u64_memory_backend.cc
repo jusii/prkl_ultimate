@@ -1,5 +1,6 @@
 #include "u64_memory_backend.h"
 #include "product.h"
+#include "monitor_debug_u64.h"
 #include "u64_machine.h"
 #include "u64.h"
 #include "filemanager.h"
@@ -22,11 +23,10 @@ extern uint8_t _characters_901225_01_bin_start[4096];
 
 namespace {
 
-// These buffers are filled by the flash/filesystem read path (S25FLxxxL_Flash::read_page),
-// which writes 32-bit words and therefore requires 4-byte alignment. As plain uint8_t
-// arrays they were only byte-aligned; depending on .bss layout they could land on an
-// unaligned address, causing an unaligned 32-bit store trap on Nios2 when the KERNAL ROM
-// cache is loaded on monitor entry. Force word alignment to keep the DMA target valid.
+// S25FLxxxL_Flash::read_page fills these with 32-bit-word writes needing
+// 4-byte alignment; plain byte-aligned uint8_t arrays could land unaligned
+// depending on .bss layout, causing a Nios2 unaligned 32-bit store trap when
+// the KERNAL ROM cache loads on monitor entry.
 alignas(4) static uint8_t monitor_basic_rom[8192];
 alignas(4) static uint8_t monitor_kernal_rom[8192];
 alignas(4) static uint8_t monitor_char_rom[4096];
@@ -121,9 +121,11 @@ static CpuRegionMapping cpu_region_mapping(uint16_t address, uint8_t cpu_port)
     return MAP_RAM;
 }
 
-static bool uses_live_mapping_for_address(uint16_t address, uint8_t live_cpu_port, uint8_t monitor_cpu_port)
+// Outside the banked windows the live bus is used, so cartridge ROM shows. Inside them
+// the monitor's bank decides: DMA cannot read the 6510's port, only the RAM beneath it.
+static bool uses_live_mapping_for_address(uint16_t address)
 {
-    return cpu_region_mapping(address, live_cpu_port) == cpu_region_mapping(address, monitor_cpu_port);
+    return address < 0xA000 || (address >= 0xC000 && address < 0xD000);
 }
 
 bool U64MemoryBackend :: freeze_available(void) const
@@ -146,6 +148,17 @@ bool U64MemoryBackend :: read_monitor_rom_byte(uint16_t address, uint8_t cpu_por
         default:
             return false;
     }
+}
+
+bool U64MemoryBackend :: known_live_cpu_port(uint8_t *out) const
+{
+    if (!observed_live_cpu_port_valid) {
+        return false;
+    }
+    if (out) {
+        *out = observed_live_cpu_port & 0x07;
+    }
+    return true;
 }
 
 void U64MemoryBackend :: begin_session(void)
@@ -180,6 +193,24 @@ void U64MemoryBackend :: set_frozen(bool on)
     }
 }
 
+bool U64MemoryBackend :: reset_machine(void)
+{
+    if (!machine) {
+        return false;
+    }
+    clear_observed_live_cpu_port();
+    if (stopped_machine_for_session) {
+        machine->end_stopped_session(stopped_machine_for_session);
+        stopped_machine_for_session = false;
+    }
+    if (machine->is_accessible()) {
+        machine->unfreeze();
+    }
+    machine->reset();
+    load_monitor_rom_cache(machine);
+    return true;
+}
+
 uint8_t U64MemoryBackend :: read(uint16_t address)
 {
     if (!machine) {
@@ -187,18 +218,12 @@ uint8_t U64MemoryBackend :: read(uint16_t address)
     }
 
     uint8_t cpu_port = get_monitor_cpu_port();
-    uint8_t live_cpu_port = machine->get_cpu_port();
     uint8_t rom_value = 0;
-    bool use_cached_rom = machine->is_accessible() || is_frozen() ||
-            !uses_live_mapping_for_address(address, live_cpu_port, cpu_port);
 
-    if (read_monitor_rom_byte(address, cpu_port, &rom_value) && use_cached_rom) {
+    if (read_monitor_rom_byte(address, cpu_port, &rom_value)) {
         return rom_value;
     }
-    if (machine->is_accessible()) {
-        return machine->peek_cpu(address, cpu_port);
-    }
-    if (!uses_live_mapping_for_address(address, live_cpu_port, cpu_port)) {
+    if (machine->is_accessible() || !uses_live_mapping_for_address(address)) {
         return machine->peek_cpu(address, cpu_port);
     }
     return machine->peek(address);
@@ -211,13 +236,8 @@ void U64MemoryBackend :: write(uint16_t address, uint8_t value)
     }
 
     uint8_t cpu_port = get_monitor_cpu_port();
-    uint8_t live_cpu_port = machine->get_cpu_port();
 
-    if (machine->is_accessible()) {
-        machine->poke_cpu(address, value, cpu_port);
-        return;
-    }
-    if (!uses_live_mapping_for_address(address, live_cpu_port, cpu_port)) {
+    if (machine->is_accessible() || !uses_live_mapping_for_address(address)) {
         machine->poke_cpu(address, value, cpu_port);
         return;
     }
@@ -234,7 +254,28 @@ void U64MemoryBackend :: read_block(uint16_t address, uint8_t *dst, uint16_t len
 
 uint8_t U64MemoryBackend :: get_live_cpu_port(void)
 {
+    // Live cpu_port priority: (1) the port captured at the last debug stop;
+    // (2) when frozen, the monitor's view bank (6510 halted, no live fetch,
+    // so a DMA $01 read adds nothing); (3) else a live $00/$01 DMA read,
+    // which also settles the visible-ROM fetch path before a step's BRK.
+    if (observed_live_cpu_port_valid) {
+        return observed_live_cpu_port & 0x07;
+    }
+    if (machine && machine->is_accessible()) {
+        return get_monitor_cpu_port();
+    }
     return machine ? machine->get_cpu_port() : 0;
+}
+
+void U64MemoryBackend :: set_observed_live_cpu_port(uint8_t cpu_port)
+{
+    observed_live_cpu_port = cpu_port & 0x07;
+    observed_live_cpu_port_valid = true;
+}
+
+void U64MemoryBackend :: clear_observed_live_cpu_port(void)
+{
+    observed_live_cpu_port_valid = false;
 }
 
 uint8_t U64MemoryBackend :: get_live_vic_bank(void)
@@ -243,11 +284,30 @@ uint8_t U64MemoryBackend :: get_live_vic_bank(void)
         return 0;
     }
 
-    uint8_t dd00 = machine->peek_cpu(0xDD00, 0x07);
+    // A held menu has made the bank pins inputs (init_io), so a live $DD00
+    // reads bank 0; the program's value is in the freeze backup.
+    uint8_t dd00 = machine->is_accessible() ? machine->get_frozen_cia2_porta()
+                                            : machine->peek_cpu(0xDD00, 0x07);
     return (uint8_t)(3 - (dd00 & 0x03));
+}
+
+void U64MemoryBackend :: set_live_vic_bank(uint8_t vic_bank)
+{
+    if (machine && machine->is_accessible()) {
+        // restore_io() writes the backup to $DD00 when the menu lets go.
+        uint8_t porta = machine->get_frozen_cia2_porta();
+        machine->set_frozen_cia2_porta((uint8_t)((porta & 0xFC) | (uint8_t)(3 - (vic_bank & 0x03))));
+        return;
+    }
+    MemoryBackend :: set_live_vic_bank(vic_bank);
 }
 
 uint8_t U64MemoryBackend :: monitor_poll_hz(void) const
 {
     return (C64_VIDEOFORMAT & VIDEO_FMT_60_HZ) ? 60 : 50;
+}
+
+DebugSession *U64MemoryBackend :: create_debug_session(void)
+{
+    return create_u64_debug_session(this);
 }

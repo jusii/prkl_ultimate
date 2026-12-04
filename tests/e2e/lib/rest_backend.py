@@ -14,7 +14,7 @@ from pathlib import Path
 # The one stanza that puts the shared library on sys.path; see tests/lib/bootstrap.py.
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents
                             if (p / "tests" / "lib").is_dir()) / "tests" / "lib"))
-from report import Failure
+from report import Failure, warn
 from collections.abc import Sequence
 import api as api_lib
 import json
@@ -27,11 +27,11 @@ import urllib.parse
 import urllib.request
 from menu import wait_screen_changes
 from menu import wait_screen_settled
-from backend import (Backend, CONFIGS_PATH, KEY_ALIASES, LAUNCHER_DESCENT_STEPS,
+from backend import (Backend, CONFIGS_PATH, Frame, KEY_ALIASES, LAUNCHER_DESCENT_STEPS,
     LAUNCHER_ENTRY_ROWS, MENU_GLYPHS, NoCursorDrawn, POLL_INTERVAL_SECONDS,
     SCREEN_BYTES, SCREEN_CELLS, SCREEN_HEIGHT, SCREEN_WIDTH,
     SETTLE_TIMEOUT_SECONDS, Snapshot, char_to_combo, find_selected_row_rest,
-    measure_cursor_colour, strip_frame)
+    framed_list_selections, measure_cursor_colour, strip_frame)
 
 
 # The routes this transport drives the UI through, and the settings it reads.
@@ -134,6 +134,7 @@ class RestBackend(Backend):
         self.password = password
         self.timeout = timeout
         self.last_command = "<connect>"
+        self._framed_colour: int | None = None
         # What one key of a batch costs on this target. A cartridge target
         # pays the computer's matrix tap rate rather than the device's own key
         # queue; see tests/lib/pacing.py.
@@ -302,7 +303,16 @@ class RestBackend(Backend):
             raise Failure(f"menu_button failed with HTTP {status}: {body[:160]!r}")
         deadline = time.monotonic() + SETTLE_TIMEOUT_SECONDS
         while time.monotonic() < deadline:
-            if self._menu_open():
+            screen = self._menu_screen_body()
+            if screen is not None:
+                # The first reads can still hold the frame the menu last drew,
+                # until its task runs and redraws. Measured on a C64 Ultimate: a
+                # monitor frame for 40ms after a reopen that drew the browser.
+                # The settle starts from the screen just read.
+                settled, _ = wait_screen_settled(self._menu_screen_body, timeout=SETTLE_TIMEOUT_SECONDS,
+                                                 known=screen)
+                if not settled:
+                    warn(f"the menu screen was still changing {SETTLE_TIMEOUT_SECONDS:g}s after it opened")
                 return
             time.sleep(POLL_INTERVAL_SECONDS)
         raise Failure("the on-device menu did not open")
@@ -317,6 +327,12 @@ class RestBackend(Backend):
         """See Backend.reopen_menu_on_browser."""
         self._close_menu()
         self._open_menu()
+
+    def menu_closed(self) -> bool:
+        return not self._menu_open()
+
+    def release_machine(self) -> None:
+        self._close_menu()
 
     def _in_file_browser(self) -> bool:
         """Whether a path is on the status row. The launcher shows key hints
@@ -471,6 +487,21 @@ class RestBackend(Backend):
     def capture(self) -> Snapshot:
         return self._decode(self._body())
 
+    def framed_selections(self) -> dict[Frame, tuple[int, str, list[str]]]:
+        """The highlighted entry of each framed list: {frame: (index, text, entries)}.
+
+        See framed_list_selections: the colour of an entry's first cell, read here
+        from the colour plane of one menu_screen capture. The remembered colour is
+        kept apart from _cursor_colour, which is the browser cursor's and need not
+        be the colour a popup or settings list highlights with.
+        """
+        body = self._body()
+        colours = body[SCREEN_CELLS:SCREEN_BYTES]
+        found, self._framed_colour = framed_list_selections(
+            self._decode(body).lines, lambda row, column: colours[row * SCREEN_WIDTH + column],
+            self._framed_colour)
+        return found
+
     def selected_row(self, entry_rows: Sequence[int] | None = None) -> int:
         return self._settled_selection(entry_rows)[1]
 
@@ -485,11 +516,50 @@ class RestBackend(Backend):
         return index, [line.rstrip() for line in self._decode(body).lines]
 
     # -- input --
-    def _post_events(self, events: list[dict]) -> None:
-        for batch in api_lib.input_batches(events):
-            status, body = self._request("POST", INPUT_PATH, payload={"events": batch})
-            if status != 200:
-                raise Failure(f"machine:input failed with HTTP {status}: {body[:160]!r}")
+    @staticmethod
+    def _runs_without_a_repeat(events: list[dict]) -> list[list[dict]]:
+        """Split so no run holds the same key twice in a row.
+
+        Only the key matters, not the position: a run ends wherever an event
+        repeats the one before it.
+        """
+        runs: list[list[dict]] = []
+        current: list[dict] = []
+        for event in events:
+            if current and event == current[-1]:
+                runs.append(current)
+                current = [event]
+            else:
+                current.append(event)
+        if current:
+            runs.append(current)
+        return runs
+
+    def _post_events(self, events: list[dict]) -> int:
+        # A cartridge reads its keys off the computer's keyboard matrix, and
+        # cannot tell one key tapped twice from one key held down unless it
+        # scans the matrix while it is empty between the two taps. In one
+        # request that gap is a single 20ms tick and the second tap is usually
+        # lost; see pacing.SPLIT_REPEATED_KEY_GAP_SECONDS for the measurement.
+        # So a repeat goes in the next request, after the queue this one leaves
+        # behind has drained and the matrix has been idle long enough to be
+        # scanned. A device target has no matrix in the path and sends the
+        # events as one run.
+        runs = (self._runs_without_a_repeat(events) if self.target.split
+                else [events])
+        for index, run in enumerate(runs):
+            if index:
+                time.sleep(len(runs[index - 1]) * self.key_drain_seconds
+                           + pacing.SPLIT_REPEATED_KEY_GAP_SECONDS)
+            for batch in api_lib.input_batches(run):
+                status, body = self._request("POST", INPUT_PATH, payload={"events": batch})
+                if status != 200:
+                    raise Failure(f"machine:input failed with HTTP {status}: {body[:160]!r}")
+        # Only the last run is still draining when this returns; every earlier
+        # one was waited out above. The caller charges the settle for this
+        # much rather than for the whole text, or a split batch pays its drain
+        # twice.
+        return len(runs[-1]) if runs else 0
 
     def _settle(self, before: bytes | None,
                 change_timeout: float | None = None,
@@ -562,12 +632,13 @@ class RestBackend(Backend):
         self.last_command = ch
         return self.send_combo(char_to_combo(ch))
 
-    def send_text(self, text: str, label: str) -> Snapshot:
+    def send_text(self, text: str, label: str, *, settle: bool = True) -> Snapshot:
+        # REST settles on the screen changing, which costs nothing extra; `settle` is Telnet's.
         self.last_command = label
         before = self._menu_screen_body()
         events = [{"kind": "keyboard", "inputs": char_to_combo(ch), "transition": "tap"} for ch in text]
-        self._post_events(events)
-        return self._settle(before, min_drain=len(events) * self.key_drain_seconds)
+        draining = self._post_events(events)
+        return self._settle(before, min_drain=draining * self.key_drain_seconds)
 
     def send_key_repeat(self, key: str, count: int) -> Snapshot:
         combo = KEY_ALIASES.get(key)
@@ -576,8 +647,8 @@ class RestBackend(Backend):
         self.last_command = f"{key} x{count}"
         before = self._menu_screen_body()
         events = [{"kind": "keyboard", "inputs": list(combo), "transition": "tap"} for _ in range(count)]
-        self._post_events(events)
-        return self._settle(before, min_drain=count * self.key_drain_seconds)
+        draining = self._post_events(events)
+        return self._settle(before, min_drain=draining * self.key_drain_seconds)
 
     clear_field_key = "CLEAR"
 
@@ -593,8 +664,8 @@ class RestBackend(Backend):
                            "transition": "tap"})
         self.last_command = label
         before = self._menu_screen_body()
-        self._post_events(events)
-        return self._settle(before, min_drain=len(events) * self.key_drain_seconds)
+        draining = self._post_events(events)
+        return self._settle(before, min_drain=draining * self.key_drain_seconds)
 
     def send_key_then_text(self, key: str, text: str, label: str) -> Snapshot:
         combo = KEY_ALIASES.get(key)
@@ -605,13 +676,13 @@ class RestBackend(Backend):
         events = [{"kind": "keyboard", "inputs": list(combo), "transition": "tap"}]
         events += [{"kind": "keyboard", "inputs": char_to_combo(ch), "transition": "tap"}
                    for ch in text]
-        self._post_events(events)
+        draining = self._post_events(events)
         # The seek's own short budget: its caller confirms the result by
         # reading the cursor back, so an early "nothing changed" here is free,
         # and a seek onto the entry already under the cursor changes nothing at
         # all. See pacing.SEEK_CHANGE_TIMEOUT_SECONDS.
         return self._settle(before, change_timeout=pacing.SEEK_CHANGE_TIMEOUT_SECONDS,
-                            min_drain=len(events) * self.key_drain_seconds)
+                            min_drain=draining * self.key_drain_seconds)
 
     def close(self) -> None:
         # Same rule on the way out as on the way in: the menu is closed before

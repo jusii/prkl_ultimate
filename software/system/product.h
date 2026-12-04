@@ -79,7 +79,7 @@ inline const InterfaceStyle *ultimateInterfaceStyle(void)
         "F7          Page Down\n"
         "F3          Show this help text\n",
         "F3=HELP",
-        "%#s\eJ DIR%c",
+        "%#s\eJ %sDIR%c",
         "Ftp",
         "Flash Disk",
         "C64 Machine",

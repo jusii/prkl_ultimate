@@ -30,7 +30,7 @@ from collections.abc import Sequence
 import machine
 import pacing
 import targets
-from report import Failure
+from report import Failure, warn
 import rest
 from rest import DEFAULT_TIMEOUT, RestClient, Response, multipart_body
 
@@ -72,12 +72,18 @@ SCREEN_CELLS = SCREEN_COLS * SCREEN_ROWS
 # doing, so this works with the menu open or closed.
 SCREEN_RAM = 0x0400
 READY_SCREEN_CODES = bytes((0x12, 0x05, 0x01, 0x04, 0x19, 0x2E))
+# The rows searched for it. The boot banner puts it on row 5.
+READY_WINDOW = 400
 # How long the machine gets to reach the BASIC prompt, and how often to look.
-# Measured on a U64 Elite: a reset reaches READY in about 34ms, so the budget
+# Measured on a U64 Elite: a reset reaches READY in about 250ms, so the budget
 # is generous and is only ever paid in full by a machine that is not going to
 # get there, such as one resetting into a cartridge.
 READY_TIMEOUT_SECONDS = 6.0
 READY_POLL_SECONDS = 0.01
+# The low byte of the KERNAL's jiffy clock, and how long it may stand still on a
+# running machine: one tick is 17ms, and health.py measures 21-62ms to the first.
+JIFFY_CLOCK = 0x00A2
+CPU_RUN_TIMEOUT_SECONDS = 0.5
 
 # config_menu.cc asks this before it leaves a config page with unsaved changes.
 SAVE_TO_FLASH_PROMPT = "Save changes to Flash?"
@@ -231,7 +237,7 @@ class MachineApi:
         """
         deadline = time.monotonic() + timeout
         while True:
-            if READY_SCREEN_CODES in self.readmem(SCREEN_RAM, 400):
+            if READY_SCREEN_CODES in self.readmem(SCREEN_RAM, READY_WINDOW):
                 return True
             if time.monotonic() >= deadline:
                 return False
@@ -256,7 +262,7 @@ class MachineApi:
         """Reset the C64, unless nothing has happened that a reset would clear.
 
         Waits for the BASIC prompt by polling rather than sleeping for a fixed
-        time: measured at about 34ms on a U64 Elite, against the 1 to 3 second
+        time: measured at 230 to 310ms on a U64 Elite, against the 1 to 3 second
         sleeps this replaces. Pass wait=False for a machine that is not
         expected to reach the prompt, such as one resetting into a cartridge.
 
@@ -279,11 +285,16 @@ class MachineApi:
         """
         if not force and self._reset_at == self._counts():
             return True
-        # Blank the top of the screen first, so the READY left by the previous
-        # boot cannot be mistaken for this one. Without it the wait returns
-        # immediately and proves nothing.
+        # Blank every row the wait searches, or the previous boot's READY is found
+        # before the reset takes effect. With the menu open the write can reach
+        # its screen instead (frozen-screen-dma), so it is closed first if it will.
         if wait:
-            self.writemem(SCREEN_RAM, bytes([0x20]) * len(READY_SCREEN_CODES))
+            if self.menu_open():
+                try:
+                    self.close_menu_from_anywhere()
+                except Failure as exc:
+                    warn(f"reset: the menu did not close ({exc}); resetting anyway")
+            self.writemem(SCREEN_RAM, bytes([0x20]) * READY_WINDOW)
         self._act("reset")
         self._reset_at = self._counts()
         if not wait:
@@ -293,6 +304,21 @@ class MachineApi:
         # bookkeeping is restored to "reset, and untouched since".
         self._reset_at = self._counts()
         return ready
+
+    def cpu_runs(self, timeout: float = CPU_RUN_TIMEOUT_SECONDS) -> bool:
+        """Whether the KERNAL's interrupt runs, so the 6510 does: the jiffy clock at $00A2 moves 60 times a second.
+
+        Measured rather than inferred from the user interface: an Ultimate 64
+        draws its overlay only while a display asserts HDMI hot-plug detect, and
+        then leaves the machine running; without one it freezes it.
+        """
+        first = self.readmem(JIFFY_CLOCK, 1)
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            time.sleep(READY_POLL_SECONDS)
+            if self.readmem(JIFFY_CLOCK, 1) != first:
+                return True
+        return False
 
     @property
     def was_just_reset(self) -> bool:
@@ -1055,7 +1081,8 @@ class CartridgePreferenceUnavailable(Failure):
 
 def ensure_cartridge_preference(target, password: str | None = None,
                                 timeout: float = DEFAULT_TIMEOUT) -> str | None:
-    """Make the computer of a cartridge target prefer the cartridge in its port.
+    """Make the computer of a cartridge target prefer the cartridge in its port,
+    on the running bus and not only in the config store.
 
     Answers what it did, for a caller that reports it:
 
@@ -1271,6 +1298,46 @@ def ensure_fast_reset(target, password: str | None = None,
                 f"{host} kept {CARTRIDGE_STORE}/{FAST_RESET_ITEM} at {now!r} "
                 f"after it was set to {FAST_RESET_ENABLED!r}")
         changed.append(f"{host}: {current!r} -> {FAST_RESET_ENABLED!r}")
+    return ", ".join(changed) if changed else None
+
+
+# The file browsers show a file under the name the suites create it with only in
+# "Stored names". "PETSCII names" shows a name without its extension, cut to 16
+# characters, so a suite that looks for 'name.prg' or types a long name finds
+# no row. The setting survives a power cycle once it has been saved to flash, so
+# a machine can carry the other value into a run. It is part of the well-known
+# configuration every run starts from.
+FILENAME_VIEW_STORE = "User Interface Settings"
+FILENAME_VIEW_ITEM = "Filename view"
+FILENAME_VIEW_STORED = "Stored names"
+
+
+def ensure_stored_names_view(target, password: str | None = None,
+                             timeout: float = DEFAULT_TIMEOUT) -> str | None:
+    """Make every machine this target occupies list files under their stored names.
+
+    Answers what it changed, or None when there was nothing to change. A
+    machine that does not serve the item is passed over, as ensure_fast_reset
+    does. The caller captures the settings first, so the run puts back what it
+    found; the same note on flash applies as for ensure_fast_reset.
+    """
+    handle = targets.resolve(target)
+    changed = []
+    for host in handle.resources:
+        machine = UltimateApi(host, password, timeout)
+        try:
+            current = machine.configs.current(FILENAME_VIEW_STORE, FILENAME_VIEW_ITEM)
+        except Failure:
+            continue
+        if current == FILENAME_VIEW_STORED:
+            continue
+        machine.configs.set(FILENAME_VIEW_STORE, FILENAME_VIEW_ITEM, FILENAME_VIEW_STORED)
+        now = machine.configs.current(FILENAME_VIEW_STORE, FILENAME_VIEW_ITEM)
+        if now != FILENAME_VIEW_STORED:
+            raise Failure(
+                f"{host} kept {FILENAME_VIEW_STORE}/{FILENAME_VIEW_ITEM} at {now!r} "
+                f"after it was set to {FILENAME_VIEW_STORED!r}")
+        changed.append(f"{host}: {current!r} -> {FILENAME_VIEW_STORED!r}")
     return ", ".join(changed) if changed else None
 
 
