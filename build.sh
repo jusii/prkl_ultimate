@@ -22,6 +22,12 @@ case "$GIT_DATA" in
     *) GIT_MOUNT=(-v "$GIT_DATA":"$GIT_DATA":ro) ;;
 esac
 
+# A line that carries merges of upstream has a gate: it checks that the tree
+# is still the application on the official FPGA core and Wi-Fi module.
+if [ -f tools/next_gate.sh ]; then
+    sh tools/next_gate.sh
+fi
+
 docker run --rm -v "$(pwd)":/__w "${GIT_MOUNT[@]}" ghcr.io/gideonz/riscv:latest make "${TARGETS[@]}"
 
 VERSION=$(sed -n 's/^#define[[:space:]]\+APPL_VERSION_NUMBER[[:space:]]\+"\([^"]*\)".*/\1/p' software/application/versions.h | head -n 1)
