@@ -580,6 +580,24 @@ int C64_Subsys :: dma_load_raw(File *f)
 	return bytes;
 }
 
+#if U64
+// A read of a running machine: bytes per stop, and how long the CPU runs between two stops,
+// in steps of 5 us. A stop costs about 75 us plus 1 us per byte. Stops of 64 bytes still cut
+// a LOAD short now and then; 16 bytes did not. Smaller is not better: the disk drives stand
+// still with the machine and lose the sector under the head at every stop.
+#define DMA_READ_PIECE 16
+#define DMA_READ_RUN_STEPS 30
+
+// The timer is shared between tasks without a lock. Started at 200 (1 ms), as stop() and
+// wait_ms() start it, this can make somebody else's wait longer but not shorter.
+static void dma_read_let_run(void)
+{
+    ioWrite8(ITU_TIMER, 200);
+    while (ioRead8(ITU_TIMER) > 200 - DMA_READ_RUN_STEPS)
+        ;
+}
+#endif
+
 int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw)
 {
     bool i_stopped_it = false;
@@ -600,6 +618,52 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
     } else {
         volatile uint8_t *dest = (volatile uint8_t *)(C64_MEMORY_BASE + offset);
 
+#if U64
+        if (rw && i_stopped_it) {
+            // A running machine is held for about 1 us per byte copied plus the stop itself, and
+            // a C64 that is held for more than some 100 us while it talks to a disk drive misses
+            // bits or takes the silence for the end of the file. So a read of a running machine
+            // goes in pieces, each a stop of its own, with the CPU running in between. The
+            // bytes are then not from one moment; machine:pause before the read gives that.
+            // The stop above showed that the machine can be stopped; stop() does not return
+            // otherwise, and below it runs with the scheduler suspended.
+            c64->resume();
+            i_stopped_it = false;
+            int done = 0;
+            while (done < length) {
+                int n = length - done;
+                if (n > DMA_READ_PIECE) {
+                    n = DMA_READ_PIECE;
+                }
+                // No other task may run between the stop and the release: it would make the
+                // stop longer, or be the menu taking the machine in the middle.
+                vTaskSuspendAll();
+                bool running = !c64->is_stopped();
+                if (running) {
+                    c64->stop(false);
+                    memcpy(buffer + done, (void *)(dest + done), n);
+                    c64->resume();
+                }
+                xTaskResumeAll();
+                if (!running) {
+                    break;
+                }
+                done += n;
+                if (done < length) {
+                    dma_read_let_run();
+                }
+            }
+            if (done < length) {
+                // The menu or a pause stopped the machine meanwhile: the rest in one copy,
+                // as for a read that found it stopped.
+                if (c64->isFrozen) {
+                    c64->dma_transfer_frozen(offset + done, buffer + done, length - done, 1);
+                } else {
+                    memcpy(buffer + done, (void *)(dest + done), length - done);
+                }
+            }
+        } else
+#endif
         if (rw) {
             memcpy(buffer, (void *)dest, length);
         } else {
