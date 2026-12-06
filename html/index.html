@@ -1044,6 +1044,8 @@ $(document).ready(async function () {
     async function refreshScreen(force) {
         if (screenPaused && !force) return;
         if (!$('#screenview').is(':visible')) return;
+        // A hidden browser tab shows nothing, so it reads nothing.
+        if (document.hidden && !force) return;
         // One frame at a time: on a slow link the timer would otherwise
         // stack up requests faster than the device answers them.
         if (screenBusy) return;
@@ -1134,7 +1136,9 @@ $(document).ready(async function () {
             $('#screenpause').val('Pause');
             refreshScreen();
             if (screenInterval === null) {
-                screenInterval = setInterval(refreshScreen, 250);
+                // Once a second: every read stops the C64 for a moment, and
+                // frequent stops disturb a disk transfer that is running.
+                screenInterval = setInterval(refreshScreen, 1000);
             }
         } else {
             screenPaused = true;
