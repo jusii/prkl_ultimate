@@ -1058,10 +1058,23 @@ $(document).ready(async function () {
     }
 
     async function drawScreen() {
-        let chars = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: '0400', length: 1000 });
-        let cols  = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd800', length: 1000 });
-        // $D018 (character set), $D020 (border) and $D021 (background) in one read
-        let vic   = await make_binary_get_request("http://" + serverIP + "/v1/machine:readmem", { address: 'd018', length: 10 });
+        // drive_idle: a read stops the C64 for a moment, which can spoil a disk
+        // transfer. Asked this way the device answers 423 while a drive works,
+        // and the picture stays as it is until the drive has stopped.
+        const readUrl = "http://" + serverIP + "/v1/machine:readmem";
+        let chars = await make_binary_get_request(readUrl, { address: '0400', length: 1000, drive_idle: 1 });
+        let cols = [423, null], vic = [423, null];
+        if (chars[0] !== 423) {
+            cols = await make_binary_get_request(readUrl, { address: 'd800', length: 1000, drive_idle: 1 });
+        }
+        if (cols[0] !== 423) {
+            // $D018 (character set), $D020 (border) and $D021 (background) in one read
+            vic = await make_binary_get_request(readUrl, { address: 'd018', length: 10, drive_idle: 1 });
+        }
+        if (chars[0] === 423 || cols[0] === 423 || vic[0] === 423) {
+            $('#screenstatus').text('Drive busy, picture held');
+            return;
+        }
         if (chars[0] !== 200 || cols[0] !== 200 || chars[1].length < 1000 || cols[1].length < 1000) {
             $('#screenstatus').text('Read failed (' + chars[0] + '/' + cols[0] + ')');
             return;
