@@ -335,8 +335,8 @@ bool C1541 :: get_drive_power()
 	return registers[C1541_POWER];
 }
 
-// The drive's processor has the motor on. A drive that is off reports no motor. In 1581 mode
-// this is never set: that drive has no disk turning in the FPGA to keep off.
+// The drive's processor has the motor on, in all three drive types. A drive that is off
+// reports no motor.
 bool C1541 :: is_motor_on()
 {
     return (registers[C1541_STATUS] & DRVSTAT_MOTOR) != 0;
