@@ -39,11 +39,12 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 
 ### From prkl
 
-- **Web page additions**: a **C64 Screen** page (the text screen of the C64 or the Ultimate menu, as a snapshot or live at 4 frames a second, with PNG download) and a **Data Streams** page (start and stop the video, audio and debug streams, and open them in a player). See [Web page](#web-page).
+- **Web page additions**: a **C64 Screen** page (the text screen of the C64 or the Ultimate menu, as a snapshot or live, one picture a second, with PNG download) and a **Data Streams** page (start and stop the video, audio and debug streams, and open them in a player). See [Web page](#web-page).
 - **Data streams to a plain IP address** work, and a stream to a host that was briefly unreachable recovers.
 - **"PRKL ADDITIONS"** page in the main menu, and hotkey labels in the banner. The labels can be switched off: User Interface, "Prkl Banner Hotkeys".
 - A build switch for the product names. See [Branding](#branding).
 - **Interface Style**: the menus as the official firmware has them, or as Gideon's own firmware has them. See [Interface Style](#interface-style).
+- **Memory reads that keep off a working disk drive.** Reading the C64's memory over the network could silently damage a LOAD or SAVE. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - **Disk Image Default** (User Interface): which entry comes first in the menu of a D64, D71, D81 or G64 image. "Smart" is what the official firmware does: "Run Disk" first for the first image you open in a folder, "Mount Disk" first for the next ones in the same folder. "Run Disk" and "Mount Disk" put that entry first every time. It takes effect at once.
 
 ### New in the 1.2.1 line
@@ -192,9 +193,37 @@ or copy `html/index.html` to `/Flash/html/index.html` yourself. The official upd
 Notes:
 
 - The C64 Screen page shows text screens only. Bitmap graphics, sprites and custom character sets are not drawn. The Ultimate menu is shown without its colours.
-- Reading the screen stops the C64 for a moment each time. A program with tight timing can glitch while the page is on "Play".
+- Reading the screen stops the C64 many times for a very short moment. A program with tight timing can glitch while the page is on "Play".
+- On "Play" the page reads once a second, and not at all while its tab is hidden. While a disk drive works it holds the picture. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - The video stream has its own packet format. A normal player cannot show it. [vlc-u64stream](https://github.com/jusii/vlc-u64stream) is a VLC plugin for it; the "Open in Player" buttons hand VLC a playlist.
 - The page loads its script libraries from the internet (jsDelivr), as the official page does.
+
+---
+
+## Memory reads and the disk drives
+
+Reading the C64's memory over the network (`GET /v1/machine:readmem`) stops the C64 while the bytes are copied. The C64 Screen view of the web page reads this way, and so do other tools that show or watch the C64's memory.
+
+**What was wrong.** In the official firmware and in prkl up to `1.2.1s2p20`, such a read during a LOAD or SAVE on an emulated disk drive could damage the transfer. Mostly there was no error: the file on the disk was too short, or the program in memory was, behind a normal "READY.". With one C64 Screen view on "Play", 25 of 36 test transfers were damaged, all of them silently.
+
+**What changed in `1.2.1s2p21`:**
+
+- **Memory is read in small pieces.** A running C64 is stopped for 16 bytes at a time, with a pause between the pieces, and no longer for the whole copy. A read takes longer for it: 1000 bytes about 24 ms instead of 11, all 64 KB about 0.9 s instead of 0.2. A paused C64 is read in one piece, as before.
+- **The C64 Screen view reads once a second**, not four times, and not at all while its tab is hidden.
+- **The C64 Screen view holds its picture while a drive works.** It shows "Drive busy, picture held" and carries on by itself when the drive's motor stops. The motor runs on after a transfer, so the picture stays held a little longer: 3 to 4 seconds on a 1541, up to 11 seconds on a 1581, and about 22 seconds on a 1571, because that drive keeps its motor running that long.
+- **A new optional parameter, `drive_idle=1`**, for other tools: `GET /v1/machine:readmem?address=0400&length=1000&drive_idle=1`. The memory is then read only while no emulated drive has its motor on. If a motor is still on after 0.2 seconds, nothing is read and the answer is HTTP 423 with the error text "Drive busy". A tool that reads memory again and again should send it and try again later on a 423. Without the parameter the call answers as it always did.
+
+With the new C64 Screen view open on "Play", 164 test transfers on the 1541, the 1571 and the 1581 were all right.
+
+**What is left:**
+
+- **Tools that read without `drive_idle=1`** are much less likely to disturb a transfer than before. They are not unable to. With a reader that fetched the screen four times a second, 3 of 86 test transfers were not right, against 25 of 36 before. Reads sent back to back made every SAVE of the test fail, with a drive error.
+- **The virtual printer and real drives on the serial bus are not covered.** The firmware only looks at the motors of the two emulated drives.
+- **Writing memory** (`writemem`) stops the C64 for the whole copy, as before.
+- **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. An older page reads four times a second and does not ask for idle drives, so only the first point above helps it. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
+- The bytes of one read of a running C64 are no longer all from the same moment.
+
+All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A50T FPGA.
 
 ---
 
