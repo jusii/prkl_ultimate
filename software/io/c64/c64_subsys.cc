@@ -466,6 +466,11 @@ SubsysResultCode_e C64_Subsys::executeCommand(SubsysCommand *cmd)
         case C64_DMA_RAW_WRITE:
             dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 0);
             break;
+        case C64_DMA_RAW_READ_IDLE:
+            if (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1, true) < 0) {
+                result = SSRET_DRIVE_BUSY;
+            }
+            break;
         case C64_DMA_RAW_READ:
             dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1);
             break;
@@ -598,9 +603,28 @@ static void dma_read_let_run(void)
 }
 #endif
 
-int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw)
+// A drive that has its motor on is working on a disk. The disk turns on while a stop holds
+// the drive's processor, so a stop then can spoil the drive's work.
+static bool a_drive_works(void)
+{
+    return (c1541_A && c1541_A->is_motor_on()) || (c1541_B && c1541_B->is_motor_on());
+}
+
+// How long a read that asked for idle drives waits for them, in ticks (200 ms).
+#define DMA_READ_IDLE_WAIT_TICKS 40
+
+// With drive_idle, a running machine is read only while no drive works; -1 if one does.
+int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, bool drive_idle)
 {
     bool i_stopped_it = false;
+    if (drive_idle && !c64->is_stopped()) {
+        for (int i = 0; a_drive_works(); i++) {
+            if (i >= DMA_READ_IDLE_WAIT_TICKS) {
+                return -1;
+            }
+            vTaskDelay(1);
+        }
+    }
     if (c64->client && !c64->isFrozen) {
         c64->client->release_host(); // disconnect from user interface
         c64->release_ownership();
@@ -631,6 +655,10 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
             i_stopped_it = false;
             int done = 0;
             while (done < length) {
+                if (drive_idle && a_drive_works()) {
+                    // Started while the read was going: nothing is returned, not a part.
+                    return -1;
+                }
                 int n = length - done;
                 if (n > DMA_READ_PIECE) {
                     n = DMA_READ_PIECE;

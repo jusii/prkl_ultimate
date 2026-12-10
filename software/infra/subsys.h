@@ -186,6 +186,7 @@ public:
             "Invalid Song Number Requested",
             "No Operational Network Interface",
             "Network Host Resolve Error",
+            "Drive busy",
         };
         return error_strings[(int)resultCode];
     }
@@ -226,6 +227,7 @@ public:
             HTTP_BAD_REQUEST, //  SSRET_INVALID_SONGNR,
             HTTP_INTERNAL_SERVER_ERROR, // NO NETWORK (should never happen)
             HTTP_NOT_FOUND, // NETWORK RESOLVE ERROR
+            HTTP_LOCKED, // SSRET_DRIVE_BUSY
         }; 
         return codes[(int)resultCode];
     }

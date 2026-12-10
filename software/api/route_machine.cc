@@ -360,17 +360,27 @@ API_DOC(GET, machine, readmem,
                 "What comes back for an address that a ROM or an I/O register also occupies "
                 "depends on the bank configuration at the moment of the read, so a read at $E000 "
                 "returns the KERNAL or the RAM underneath it depending on the processor port. "
-                "Pause the machine first if the values have to be consistent with each other.")
+                "Pause the machine first if the values have to be consistent with each other.\n"
+                "\n"
+                "A read stops a running C64 for a moment, many times over for a long read. While "
+                "an emulated disk drive is working on a disk, such a stop can spoil the transfer "
+                "that is going on. With `drive_idle=1` the read is done only while no drive has "
+                "its motor on: it waits up to 200 ms for the drives to stop and otherwise answers "
+                "423 without reading anything. A program that reads often, such as a live view "
+                "of the screen, should ask this way. A paused machine is read at once.")
     PATH("/v1/machine:readmem", "readMemory", "")
     PARAM("address", "string", "Start address in hexadecimal, 0000 to FFFF.", "", "D020")
     PARAM("length", "integer(1..65536)", "Number of bytes to read.", "256", "2")
+    PARAM("drive_idle", "integer(1..1)", "Read only while no emulated drive is working; answer 423 otherwise.", "", "1")
     RESPONSE("200", "application/octet-stream", "", "The bytes read.", "")
     RESPONSE_ERROR("400", "Invalid address", "")
     RESPONSE_ERROR("400", "Invalid length", "")
+    RESPONSE_ERROR("400", "Invalid drive_idle", "")
     RESPONSE_ERROR("400", "Memory read exceeds location $FFFF", "")
+    RESPONSE_ERROR("423", "Drive busy", "")
     RESPONSE_ERROR("500", "Out of memory", "")
 )
-API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length", P_OPTIONAL} }))
+API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length", P_OPTIONAL}, {"drive_idle", P_OPTIONAL} }))
 {
     int address;
     if (!parse_hex(args["address"], 0xFFFF, address)) {
@@ -392,6 +402,13 @@ API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length
         return;
     }
 
+    const char *drive_idle = args["drive_idle"];
+    if (drive_idle && strcmp(drive_idle, "1") != 0) {
+        resp->error("Invalid drive_idle");
+        resp->json_response(HTTP_BAD_REQUEST);
+        return;
+    }
+
     // Use malloc (not new): operator new panics and spins forever on OOM, so a
     // new[] result can never be NULL. malloc returns NULL, so this caller-sized
     // request can fail cleanly with HTTP 500 instead of hanging the device.
@@ -402,7 +419,8 @@ API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length
         return;
     }
 
-    SubsysCommand *cmd = new SubsysCommand(NULL, SUBSYSID_C64, C64_DMA_RAW_READ, address, buffer, datalen);
+    SubsysCommand *cmd = new SubsysCommand(NULL, SUBSYSID_C64, drive_idle ? C64_DMA_RAW_READ_IDLE : C64_DMA_RAW_READ,
+                                           address, buffer, datalen);
     SubsysResultCode_t retval = cmd->execute();
     if (retval.status == SSRET_OK) {
         // output result in JSON format

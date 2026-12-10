@@ -188,6 +188,7 @@ public:
     int  get_effective_iec_address(void);    
     void drive_power(bool on);
     bool get_drive_power();
+    bool is_motor_on();
     t_drive_type get_drive_type() { return current_drive_type; }
     const char *get_drive_type_string();
     const char *get_drive_rom_file(void);
