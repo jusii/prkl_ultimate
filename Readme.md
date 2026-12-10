@@ -164,27 +164,29 @@ A SoftPatch needs no way back: power off, power on.
 [MultiCore](https://github.com/Jondalar/TRX64U-MultiCore) is a boot host for the C64 Ultimate: a boot menu that starts one of several FPGA cores. On a machine with MultiCore installed, prkl is started by MultiCore and not by the patches.
 
 - **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
-- **Register it once.** Select the file in MultiCore's file browser. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
+- **Register it once.** Select the file in MultiCore's file browser and press **P**. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
 - **The SoftPatch and the FlashPatch do nothing there.** Both show "Start the patch via config or .txp" and restart the machine. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
 
 The `.txp` is built to MultiCore's specification for it (T271). prkl was tested with Wi-Fi module firmware 1.14, the one official 1.2.1 installs.
 
 ### Starting prkl from MultiCore
 
-1. Have the official firmware as a boot menu entry: add the official `update_1.2.1.ue2` to MultiCore's boot menu.
+1. Have the official firmware as a boot menu entry: in MultiCore press F3 (File Browser), select the official `update_1.2.1.ue2` and press **A**.
 2. Download `Prkl_<version>.txp` from the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
-3. Put an SD card in the slot. Select the `.txp` in MultiCore's file browser. MultiCore copies it to `/SD/patches/`.
-4. In the boot menu, go to the row of the 1.2.1 entry and press RIGHT to open its Config menu. Start the entry with the patch from there, or make the patch the default for that entry.
+3. Put an SD card in the slot. In the File Browser select the `.txp` and press **P**. MultiCore copies it to `/SD/patches/` and names the entries that offer it.
+4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it what the countdown starts. For the countdown the 1.2.1 entry must also be the auto entry (F5, **A**). RETURN on the row itself always starts the plain firmware.
 5. For a new prkl version, do the same with the new file.
-6. To remove prkl, delete the file from `/SD/patches/`.
+6. To remove prkl, delete the file from `/SD/patches/` (File Browser, DEL twice).
 
-> **TODO before release:** these steps are taken from MultiCore's specification. They have not been walked on a machine yet. The test on MultiCore 0.3.0 RC3 removes this line or corrects the steps.
+Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.0 with prkl 1.2.1s2p21.
+
+The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page left in flash still reads the screen without asking for idle drives, so keep its Screen view closed during disk transfers.
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on a machine with MultiCore 0.3.0 RC2, and both stopped as described.
+The patches were run on a machine with MultiCore 0.3.0 RC2 and on one with 0.3.0, and both stopped as described.
 
-- **MultiCore 0.3.0 RC3** (2026-12-05) writes its recovery program and its record in flash when it is installed. A fresh RC3 installation is protected from the first start.
+- **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.
 
 So the warning stays for every MultiCore machine: do not run the FlashPatch there, whether it stops you or not. It would write over MultiCore's program.
