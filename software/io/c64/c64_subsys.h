@@ -17,6 +17,9 @@
 #include "semphr.h"
 
 class C64;
+// What dma_load_raw_buffer returns for a working drive; -1 is a machine that could not be taken.
+#define DMA_READ_DRIVE_BUSY (-2)
+
 class C64_Subsys : public SubSystem, ObjectWithMenu
 {
     TaskHandle_t taskHandle;
@@ -57,7 +60,7 @@ class C64_Subsys : public SubSystem, ObjectWithMenu
     		const char *name, uint8_t run_mode, uint8_t drv, uint16_t reloc=0);
     int  dma_load_buffer(uint8_t prg_buffer, uint8_t run_mode, uint16_t reloc=0);
     int  dma_load_raw(File *f);
-    int  dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw);
+    int  dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, bool drive_idle = false);
     static bool release_client(C64 *c64);
 
     int  load_file_dma(File *f, uint16_t reloc);

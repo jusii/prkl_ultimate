@@ -7,7 +7,7 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p20`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `20`.
+Current version: **`1.2.1s2p21`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `21`.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -39,11 +39,12 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 
 ### From prkl
 
-- **Web page additions**: a **C64 Screen** page (the text screen of the C64 or the Ultimate menu, as a snapshot or live at 4 frames a second, with PNG download) and a **Data Streams** page (start and stop the video, audio and debug streams, and open them in a player). See [Web page](#web-page).
+- **Web page additions**: a **C64 Screen** page (the text screen of the C64 or the Ultimate menu, as a snapshot or live, one picture a second, with PNG download) and a **Data Streams** page (start and stop the video, audio and debug streams, and open them in a player). See [Web page](#web-page).
 - **Data streams to a plain IP address** work, and a stream to a host that was briefly unreachable recovers.
 - **"PRKL ADDITIONS"** page in the main menu, and hotkey labels in the banner. The labels can be switched off: User Interface, "Prkl Banner Hotkeys".
 - A build switch for the product names. See [Branding](#branding).
 - **Interface Style**: the menus as the official firmware has them, or as Gideon's own firmware has them. See [Interface Style](#interface-style).
+- **Memory reads that keep off a working disk drive.** Reading the C64's memory over the network could silently damage a LOAD or SAVE. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - **Disk Image Default** (User Interface): which entry comes first in the menu of a D64, D71, D81 or G64 image. "Smart" is what the official firmware does: "Run Disk" first for the first image you open in a folder, "Mount Disk" first for the next ones in the same folder. "Run Disk" and "Mount Disk" put that entry first every time. It takes effect at once.
 
 ### New in the 1.2.1 line
@@ -163,12 +164,32 @@ A SoftPatch needs no way back: power off, power on.
 [MultiCore](https://github.com/Jondalar/TRX64U-MultiCore) is a boot host for the C64 Ultimate: a boot menu that starts one of several FPGA cores. On a machine with MultiCore installed, prkl is started by MultiCore and not by the patches.
 
 - **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
-- **Register it once.** Select the file in MultiCore's file browser and register it. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
+- **Register it once.** Select the file in MultiCore's file browser and press **P**. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
 - **The SoftPatch and the FlashPatch do nothing there.** Both show "Start the patch via config or .txp" and restart the machine. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
 
-The `.txp` is built to MultiCore's specification for it (T271). MultiCore plans the support for the release after its 0.3.0; no MultiCore has started this file yet.
+The `.txp` is built to MultiCore's specification for it (T271). prkl was tested with Wi-Fi module firmware 1.14, the one official 1.2.1 installs.
 
-The patches were run on a machine with MultiCore 0.3.0 RC2, and both stopped as described. **One gap:** that MultiCore writes its record in flash only some time after its own program has first run, not when it is installed. Until then the patches do not see MultiCore and do not stop. So do not run the FlashPatch on a machine with MultiCore, whether it stops you or not: it would write over MultiCore's program.
+### Starting prkl from MultiCore
+
+1. Have the official firmware as a boot menu entry: in MultiCore press F3 (File Browser), select the official `update_1.2.1.ue2` and press **A**.
+2. Download `Prkl_<version>.txp` from the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
+3. Put an SD card in the slot. In the File Browser select the `.txp` and press **P**. MultiCore copies it to `/SD/patches/` and names the entries that offer it.
+4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it what the countdown starts. For the countdown the 1.2.1 entry must also be the auto entry (F5, **A**). RETURN on the row itself always starts the plain firmware.
+5. For a new prkl version, do the same with the new file.
+6. To remove prkl, delete the file from `/SD/patches/` (File Browser, DEL twice).
+
+Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.0 with prkl 1.2.1s2p21.
+
+The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page left in flash still reads the screen without asking for idle drives, so keep its Screen view closed during disk transfers.
+
+### Do not run the FlashPatch on a MultiCore machine
+
+The patches were run on a machine with MultiCore 0.3.0 RC2 and on one with 0.3.0, and both stopped as described.
+
+- **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
+- **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.
+
+So the warning stays for every MultiCore machine: do not run the FlashPatch there, whether it stops you or not. It would write over MultiCore's program.
 
 ---
 
@@ -192,9 +213,37 @@ or copy `html/index.html` to `/Flash/html/index.html` yourself. The official upd
 Notes:
 
 - The C64 Screen page shows text screens only. Bitmap graphics, sprites and custom character sets are not drawn. The Ultimate menu is shown without its colours.
-- Reading the screen stops the C64 for a moment each time. A program with tight timing can glitch while the page is on "Play".
+- Reading the screen stops the C64 many times for a very short moment. A program with tight timing can glitch while the page is on "Play".
+- On "Play" the page reads once a second, and not at all while its tab is hidden. While a disk drive works it holds the picture. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - The video stream has its own packet format. A normal player cannot show it. [vlc-u64stream](https://github.com/jusii/vlc-u64stream) is a VLC plugin for it; the "Open in Player" buttons hand VLC a playlist.
 - The page loads its script libraries from the internet (jsDelivr), as the official page does.
+
+---
+
+## Memory reads and the disk drives
+
+Reading the C64's memory over the network (`GET /v1/machine:readmem`) stops the C64 while the bytes are copied. The C64 Screen view of the web page reads this way, and so do other tools that show or watch the C64's memory.
+
+**What was wrong.** In the official firmware and in prkl up to `1.2.1s2p20`, such a read during a LOAD or SAVE on an emulated disk drive could damage the transfer. Mostly there was no error: the file on the disk was too short, or the program in memory was, behind a normal "READY.". With one C64 Screen view on "Play", 25 of 36 test transfers were damaged, all of them silently.
+
+**What changed in `1.2.1s2p21`:**
+
+- **Memory is read in small pieces.** A running C64 is stopped for 16 bytes at a time, with a pause between the pieces, and no longer for the whole copy. A read takes longer for it: 1000 bytes about 24 ms instead of 11, all 64 KB about 0.9 s instead of 0.2. A paused C64 is read in one piece, as before.
+- **The C64 Screen view reads once a second**, not four times, and not at all while its tab is hidden.
+- **The C64 Screen view holds its picture while a drive works.** It shows "Drive busy, picture held" and carries on by itself when the drive's motor stops. The motor runs on after a transfer, so the picture stays held a little longer: 3 to 4 seconds on a 1541, up to 11 seconds on a 1581, and about 22 seconds on a 1571, because that drive keeps its motor running that long.
+- **A new optional parameter, `drive_idle=1`**, for other tools: `GET /v1/machine:readmem?address=0400&length=1000&drive_idle=1`. The memory is then read only while no emulated drive has its motor on. If a motor is still on after 0.2 seconds, nothing is read and the answer is HTTP 423 with the error text "Drive busy". A tool that reads memory again and again should send it and try again later on a 423. Without the parameter the call answers as it always did.
+
+With the new C64 Screen view open on "Play", 164 test transfers on the 1541, the 1571 and the 1581 were all right.
+
+**What is left:**
+
+- **Tools that read without `drive_idle=1`** are much less likely to disturb a transfer than before. They are not unable to. With a reader that fetched the screen four times a second, 3 of 86 test transfers were not right, against 25 of 36 before. Reads sent back to back made every SAVE of the test fail, with a drive error.
+- **The virtual printer and real drives on the serial bus are not covered.** The firmware only looks at the motors of the two emulated drives.
+- **Writing memory** (`writemem`) stops the C64 for the whole copy, as before.
+- **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. An older page reads four times a second and does not ask for idle drives, so only the first point above helps it. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
+- The bytes of one read of a running C64 are no longer all from the same moment.
+
+All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A50T FPGA.
 
 ---
 

@@ -191,6 +191,7 @@ public:
             "No Operational Network Interface",
             "Network Host Resolve Error",
             "Wired Ethernet link is down or has no IP address",
+            "Drive busy",
         };
         return error_strings[(int)resultCode];
     }
@@ -232,6 +233,7 @@ public:
             HTTP_INTERNAL_SERVER_ERROR, // NO NETWORK (should never happen)
             HTTP_NOT_FOUND, // NETWORK RESOLVE ERROR
             HTTP_INTERNAL_SERVER_ERROR, // NO ETHERNET LINK
+            HTTP_LOCKED, // SSRET_DRIVE_BUSY
         }; 
         return codes[(int)resultCode];
     }

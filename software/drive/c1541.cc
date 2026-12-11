@@ -335,6 +335,13 @@ bool C1541 :: get_drive_power()
 	return registers[C1541_POWER];
 }
 
+// The drive's processor has the motor on, in all three drive types. A drive that is off
+// reports no motor.
+bool C1541 :: is_motor_on()
+{
+    return (registers[C1541_STATUS] & DRVSTAT_MOTOR) != 0;
+}
+
 void C1541 :: drive_reset(uint8_t doit)
 {
     registers[C1541_RESET] = doit;
