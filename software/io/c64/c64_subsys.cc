@@ -467,8 +467,13 @@ SubsysResultCode_e C64_Subsys::executeCommand(SubsysCommand *cmd)
             dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 0);
             break;
         case C64_DMA_RAW_READ_IDLE:
-            if (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1, true) < 0) {
+            switch (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1, true)) {
+            case DMA_READ_DRIVE_BUSY:
                 result = SSRET_DRIVE_BUSY;
+                break;
+            case -1:
+                result = SSRET_INTERNAL_ERROR;
+                break;
             }
             break;
         case C64_DMA_RAW_READ:
@@ -620,7 +625,7 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
     if (drive_idle && !c64->is_stopped()) {
         for (int i = 0; a_drive_works(); i++) {
             if (i >= DMA_READ_IDLE_WAIT_TICKS) {
-                return -1;
+                return DMA_READ_DRIVE_BUSY;
             }
             vTaskDelay(1);
         }
@@ -657,7 +662,7 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
             while (done < length) {
                 if (drive_idle && a_drive_works()) {
                     // Started while the read was going: nothing is returned, not a part.
-                    return -1;
+                    return DMA_READ_DRIVE_BUSY;
                 }
                 int n = length - done;
                 if (n > DMA_READ_PIECE) {

@@ -16,6 +16,9 @@
 #include "task.h"
 #include "semphr.h"
 
+// What dma_load_raw_buffer returns for a working drive; -1 is a machine that could not be taken.
+#define DMA_READ_DRIVE_BUSY (-2)
+
 class C64_Subsys : public SubSystem, ObjectWithMenu
 {
     TaskHandle_t taskHandle;
