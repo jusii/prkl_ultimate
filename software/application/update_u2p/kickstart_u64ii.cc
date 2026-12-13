@@ -259,21 +259,27 @@ void do_kickstart(void)
 
     usb2.initHardware();
 
+    uint8_t fpga_type = getFpgaType();
+    bool multicore = multicore_installed(fpga_type);
+
     window->move_cursor(9, 17);
     window_print(window, "\033\037" //gray
                          "Unofficial firmware!");
+    // A patch that refuses does neither, so it does not announce it.
+    if (!multicore) {
 #ifdef KICKBURN
-    window->move_cursor(11, 18);
-    window_print(window, "\033\022" //red
-                         "Programming FLASH!");
-    window->move_cursor(2, 19);
-    window_print(window, "(To revert, run original updater)");
+        window->move_cursor(11, 18);
+        window_print(window, "\033\022" //red
+                             "Programming FLASH!");
+        window->move_cursor(2, 19);
+        window_print(window, "(To revert, run original updater)");
 #else
-    window->move_cursor(9, 18);
-    window_print(window, "Loading to RAM only.");
-    window->move_cursor(2, 19);
-    window_print(window, "(Power-cycling restores original)");
+        window->move_cursor(9, 18);
+        window_print(window, "Loading to RAM only.");
+        window->move_cursor(2, 19);
+        window_print(window, "(Power-cycling restores original)");
 #endif
+    }
 
     window->move_cursor(0, 0);
     window_print(window,   "\033\021" // WHITE
@@ -283,13 +289,12 @@ void do_kickstart(void)
     //window->move_cursor(0, 2);
 
     unsigned int fpgav = getFpgaVersion();
-    uint8_t fpga_type = getFpgaType();
     const char *fpga_types[] = { "5CEBA2", "5CEBA4", "XC7A50T", "XC7A100T" };
     window_print(window,     "FPGA:      1%02X %s\n", fpgav, (fpga_type < 4) ? fpga_types[fpga_type] : "?");
     //window->move_cursor(0, 3);
 
-    if (multicore_installed(fpga_type)) {
-        user_interface->popup("Start the patch via config or .txp", BUTTON_OK);
+    if (multicore) {
+        user_interface->popup("MultiCore is installed. Start the\npatch from its Config menu (.txp).", BUTTON_OK);
         Ok = false;
     }
     else if (fpgav != REQUIRED_FPGA_VERSION) {

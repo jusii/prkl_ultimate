@@ -165,7 +165,7 @@ A SoftPatch needs no way back: power off, power on.
 
 - **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
 - **Register it once.** Select the file in MultiCore's file browser and press **P**. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
-- **The SoftPatch and the FlashPatch do nothing there.** Both show "Start the patch via config or .txp" and restart the machine. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
+- **The SoftPatch and the FlashPatch do nothing there.** Both show "MultiCore is installed. Start the patch from its Config menu (.txp)." and restart the machine, without announcing a start or a flash write. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
 
 The `.txp` is built to MultiCore's specification for it (T271). prkl was tested with Wi-Fi module firmware 1.14, the one official 1.2.1 installs.
 
