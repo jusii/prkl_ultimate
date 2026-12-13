@@ -77,6 +77,9 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - Some things Gideon's code has and the official 1.2.1 build leaves out are switched on: the network interfaces are listed in the file browser (as in prkl 1.1.0), the Wi-Fi access point list scans again when it is empty, Wi-Fi comes up at start when the module is already connected, and the modem offers the "Turbo232" hardware mode.
 - The search opens with a box to pick the service, because there are two by default.
 - **A search lists up to 100 results**, as in Spiffy's firmware. The official firmware asks for the first 20. If an answer is larger than the firmware can hold, it says so instead of showing part of it.
+- **The settings "Enter Home on Startup" and "Home Directory"** are in the User Interface Settings. The official build leaves both out. (Read from the official source; not compared on a machine.)
+- **With "Enter Home on Startup" enabled, the file browser starts in the home directory**, at power-on and in a telnet session. The official build does neither. (Read from the official source; not compared on a machine.)
+- **"New Search" is in the task menu.** The official build leaves it out. (Read from the official source; not compared on a machine.)
 
 ---
 
