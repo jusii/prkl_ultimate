@@ -158,8 +158,8 @@ JSON *Assembly :: take_response_json(void)
     if (!body) {
         return NULL;
     }
-    too_large = body->overflow;
     JSON *json = convert_buffer_to_json(body);
+    too_large = body->overflow; // over the size limit, or over the token limit
     response.userContext = NULL;
     delete body;
     return json;
