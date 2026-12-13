@@ -322,6 +322,27 @@ int main(int argc, char **argv)
     from_one->previous(1);
     check(from_one->getValue() == 3, "- wraps from its minimum to its maximum");
 
+    printf("-- an item that holds what was detected is not set from a file\n");
+    ConfigItem *chip = sid->find_item(0x01);
+    chip->setValue(1); // 8580 found
+    chip->setDetected(true);
+    MemFile other_machine;
+    StreamTextLog log_det(4096);
+    other_machine.load("[SID Socket 1: PDsid]\nEmulation Mode=6581\n8580 Lowest Filt Freq= ~70\n\n");
+    ok = ConfigIO::S_read_from_file(&other_machine, &log_det);
+    check(ok, "a file that names another value for it still loads");
+    check(sid->get_value(0x01) == 1, "the detected value stands");
+    check(sid->get_value(0x02) == 2, "the items after it are applied");
+    check(contains(log_det.getText(), "Emulation Mode"), "the log names the ignored line");
+    MemFile same_machine;
+    StreamTextLog log_same(4096);
+    same_machine.load("[SID Socket 1: PDsid]\nEmulation Mode=8580\n\n");
+    ok = ConfigIO::S_read_from_file(&same_machine, &log_same);
+    check(ok && (log_same.getLength() == 0), "the value it already has is passed over without a word");
+    check(chip->holds("8580") && chip->holds(" 8580 ") && !chip->holds("6581") && !chip->holds(""),
+          "holds() compares with the value the item has");
+    chip->setDetected(false);
+
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

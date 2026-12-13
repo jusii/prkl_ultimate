@@ -24,6 +24,8 @@ extern "C" {
 }
 #include "config.h"
 #include <string.h>
+#include <strings.h>
+#include <stdlib.h>
 #include "blockdev_flash.h"
 #include "filemanager.h"
 
@@ -503,6 +505,14 @@ void ConfigStore :: disable(uint8_t id)
     }
 }
 
+void ConfigStore :: set_detected(uint8_t id)
+{
+    ConfigItem *i = find_item(id);
+    if (i) {
+        i->setDetected(true);
+    }
+}
+
 void ConfigStore :: enable(uint8_t id)
 {
     ConfigItem *i = find_item(id);
@@ -610,6 +620,7 @@ ConfigItem :: ConfigItem(ConfigStore *s, t_cfg_definition *d)
         string = NULL;
     }
     enabled = true;
+    detected = false;
     shown = true;
     reset();
 }
@@ -838,6 +849,32 @@ int   ConfigItem :: fetch_possible_settings(IndexedList<ConfigSetting *> &list)
             printf("Item not contextable\n");
     }
     return ret;   
+}
+
+bool ConfigItem :: holds(const char *valuestr)
+{
+    while ((*valuestr == ' ') || (*valuestr == '\t')) {
+        valuestr++;
+    }
+    int len = (int)strlen(valuestr);
+    while ((len > 0) && ((valuestr[len - 1] == ' ') || (valuestr[len - 1] == '\t'))) {
+        len--;
+    }
+    if (definition->type == CFG_TYPE_ENUM) {
+        const char *now = definition->items[value];
+        while ((*now == ' ') || (*now == '\t')) {
+            now++;
+        }
+        int now_len = (int)strlen(now);
+        while ((now_len > 0) && ((now[now_len - 1] == ' ') || (now[now_len - 1] == '\t'))) {
+            now_len--;
+        }
+        return (len == now_len) && (strncasecmp(valuestr, now, len) == 0);
+    }
+    if (definition->type == CFG_TYPE_VALUE) {
+        return len && (strtol(valuestr, NULL, 0) == value);
+    }
+    return string && (strcmp(valuestr, string) == 0);
 }
 
 void ConfigItem :: execute(int sel)

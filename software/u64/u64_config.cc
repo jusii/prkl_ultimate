@@ -558,6 +558,9 @@ U64Config :: U64SidSockets :: U64SidSockets()
     // This field shows what was detected and cannot be changed
     cfg->disable(CFG_SID1_TYPE);
     cfg->disable(CFG_SID2_TYPE);
+    // Not over REST or from a .cfg either: the supply voltage of the socket follows it
+    cfg->set_detected(CFG_SID1_TYPE);
+    cfg->set_detected(CFG_SID2_TYPE);
     cfg->disable(CFG_SID1_CAPS);
     cfg->disable(CFG_SID2_CAPS);
 

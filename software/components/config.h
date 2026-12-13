@@ -146,6 +146,7 @@ class ConfigItem
 {
 	t_change_hook hook;
 	bool enabled;
+    bool detected; // holds what the firmware found; REST and a .cfg file do not set it
     bool shown; // listed on its settings page; a hidden item is still stored and known to the API
     int  value;
     const uint8_t *order; // each enum value from min to max once, in list order; NULL lists by value
@@ -176,6 +177,9 @@ public:
     int  listPosition(int v);
     bool isEnabled(void) { return enabled; }
     void setEnabled(bool en) { enabled = en; }
+    bool isDetected(void) { return detected; }
+    void setDetected(bool d) { detected = d; }
+    bool holds(const char *valuestr); // whether this text names the value the item has now
     bool isShown(void) { return shown; }
     void setShown(bool s) { shown = s; }
 
@@ -251,6 +255,7 @@ public:
     void set_change_hook(uint8_t id, t_change_hook hook);
     void disable(uint8_t id);
     void enable(uint8_t id);
+    void set_detected(uint8_t id);
     ConfigurableObject *get_first_object(void) { return objects[0]; }
 
     ConfigItem *find_item(uint8_t id);

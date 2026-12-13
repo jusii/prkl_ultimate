@@ -376,6 +376,17 @@ t_cfg_line_result ConfigIO :: S_read_store_element(ConfigStore *st, const char *
         return CFG_LINE_UNKNOWN;
     }
 
+    if (item->isDetected()) {
+        // What the firmware found on this machine stands, whatever the file says: the file
+        // may come from another machine, and the supply of a SID socket follows this item.
+        if (!item->holds(valuestr)) {
+            printf("Config: [%s] '%s' is detected, not set; '%s' ignored.\n",
+                   st->store_name.c_str(), name, valuestr);
+            log->format("Line %d: Item '%s' shows what was detected; '%s' ignored.\n", linenr, name, valuestr);
+        }
+        return CFG_LINE_UNKNOWN;
+    }
+
     // now we know what item should be configured, and how to 'read' the string
     bool found = false;
     int value = 0;
