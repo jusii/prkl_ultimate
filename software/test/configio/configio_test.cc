@@ -343,6 +343,35 @@ int main(int argc, char **argv)
           "holds() compares with the value the item has");
     chip->setDetected(false);
 
+    printf("-- a text value longer than its settings row\n");
+    static t_cfg_definition home_defs[] = {
+        { 0x01, CFG_TYPE_STRING, "Home Directory", "%s", NULL, 0, 79, (long int)"" },
+        { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 }
+    };
+    ConfigStore *home = new ConfigStore(NULL, "Home", home_defs, NULL);
+    cm->add_custom_store(home);
+    char long_path[80];
+    memset(long_path, 'x', sizeof(long_path) - 1);
+    memcpy(long_path, "/USB0/", 6);
+    long_path[79] = 0;
+    home->set_string(0x01, long_path);
+    // A 38-column row takes 41 bytes; guard the bytes around it.
+    char row[41 + 2 * 64];
+    memset(row, 'G', sizeof(row));
+    home->find_item(0x01)->get_display_string(row + 64, 38, 1, 2);
+    bool guarded = true;
+    for (int i = 0; i < 64; i++) {
+        guarded = guarded && (row[i] == 'G') && (row[64 + 41 + i] == 'G');
+    }
+    check(guarded, "a 79-character value is drawn inside the row buffer");
+    check(!strncmp(row + 64, "Home Directory ", 15), "the item name stays readable beside a long value");
+    check(contains(row + 64, "/USB0/xxxxxxxxxxxxxx...") && (strlen(row + 64) == 40),
+          "a long value is cut to the row and ends in \"...\"");
+    home->set_string(0x01, "/USB0/games");
+    memset(row, 'G', sizeof(row));
+    home->find_item(0x01)->get_display_string(row + 64, 38, 1, 2);
+    check(contains(row + 64, "/USB0/games") && !contains(row + 64, "..."), "a value that fits is shown whole");
+
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
