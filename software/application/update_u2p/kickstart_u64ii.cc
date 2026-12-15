@@ -117,29 +117,49 @@ static bool app_flash_address(uint8_t fpga_type, int *address)
 extern const char _index_html_start[];
 extern const char _index_html_end[1];
 
-// The page the Web Remote Control Service serves. It is written after the
-// application, so a failure here is reported and nothing more.
-static void write_web_page(Window* window)
+static FRESULT write_web_file(const char *name, const char *start, const char *end)
 {
     File *f;
     uint32_t written = 0;
-    uint32_t length = (uint32_t)(_index_html_end - _index_html_start);
+    uint32_t length = (uint32_t)(end - start);
     FileManager *fm = FileManager :: getFileManager();
 
-    fm->create_dir(HTML_DIRECTORY);
-    FRESULT fres = fm->fopen(HTML_DIRECTORY, "index.html", FA_CREATE_ALWAYS | FA_WRITE, &f);
+    FRESULT fres = fm->fopen(HTML_DIRECTORY, name, FA_CREATE_ALWAYS | FA_WRITE, &f);
     if (fres == FR_OK) {
-        fres = f->write(_index_html_start, length, &written);
+        fres = f->write(start, length, &written);
         fm->fclose(f);
         if ((fres == FR_OK) && (written != length)) {
             fres = FR_DISK_FULL;
         }
     }
-    if (fres == FR_OK) {
-        window_print(window, "Web Remote Control page written.\n");
-    } else {
-        window_print(window, "\033\022Web page not written: %s\033\021\n", FileSystem :: get_error_string(fres));
+    return fres;
+}
+
+// The page the Web Remote Control Service serves, with the two scripts its
+// BASIC editor loads. The scripts go first, so a page is only replaced once
+// what it loads is there. Written after the application, so a failure here is
+// reported and nothing more.
+static void write_web_page(Window* window)
+{
+    static const struct {
+        const char *name;
+        const char *start;
+        const char *end;
+    } files[] = {
+        { "special.js",        _special_js_start,        _special_js_end },
+        { "cbm_prg_studio.js", _cbm_prg_studio_js_start, _cbm_prg_studio_js_end },
+        { "index.html",        _index_html_start,        _index_html_end },
+    };
+
+    FileManager :: getFileManager()->create_dir(HTML_DIRECTORY);
+    for (unsigned i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        FRESULT fres = write_web_file(files[i].name, files[i].start, files[i].end);
+        if (fres != FR_OK) {
+            window_print(window, "\033\022Web page not written: %s: %s\033\021\n", files[i].name, FileSystem :: get_error_string(fres));
+            return;
+        }
     }
+    window_print(window, "Web Remote Control page written.\n");
 }
 
 bool burn(Window* window)

@@ -117,8 +117,9 @@ SRCS_6502 =
 
 SRCS_BIN = chars.bin
 
-# The Web Remote Control page, written to /Flash/html on request
+# The Web Remote Control page and the scripts it loads, written to /Flash/html on request
 SRCS_HTML = index.html
+SRCS_JS = special.js cbm_prg_studio.js
 
 SRCS_IEC = 
 

@@ -85,7 +85,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 | File | What it does |
 |---|---|
 | `Prkl_SoftPatch_<version>.ue2` / `.cfw` | Starts prkl from RAM. Nothing is written. A power cycle brings back what is in flash. |
-| `Prkl_FlashPatch_<version>.ue2` / `.cfw` | Writes prkl into flash, in place of the firmware application. If you say yes to its second question it also replaces the Web Remote Control page (`/Flash/html/index.html`). The FPGA core, the Wi-Fi module firmware, the ROMs, your settings and the other files in `/Flash` are not touched. |
+| `Prkl_FlashPatch_<version>.ue2` / `.cfw` | Writes prkl into flash, in place of the firmware application. If you say yes to its second question it also replaces the Web Remote Control page (`/Flash/html/index.html`) and writes the two scripts its BASIC editor loads (`special.js`, `cbm_prg_studio.js`) beside it. The FPGA core, the Wi-Fi module firmware, the ROMs, your settings and the other files in `/Flash` are not touched. |
 | `Prkl_<version>.txp` | The prkl firmware by itself, for a machine with [MultiCore](#multicore) installed. MultiCore starts it; it is not a file for "Run Update". |
 
 `.ue2` and `.cfw` hold the same program. A `.cfw` has an extra header with the product name; machines that only accept `.cfw` need that form.
@@ -195,11 +195,11 @@ So the warning stays for every MultiCore machine: do not run the FlashPatch ther
 
 ## Web page
 
-The Web Remote Control page is what you see when you open the machine's address in a browser (the "Web Remote Control Service" has to be enabled). It is a file in the machine's flash, `/Flash/html/index.html`, separate from the firmware.
+The Web Remote Control page is what you see when you open the machine's address in a browser (the "Web Remote Control Service" has to be enabled). It is a file in the machine's flash, `/Flash/html/index.html`, separate from the firmware. Two scripts beside it, `special.js` and `cbm_prg_studio.js`, are loaded by its BASIC editor.
 
 The FlashPatch asks "Update Web Remote Control page too?" before it writes anything:
 
-- **Yes** (preselected): after the firmware it replaces that file with prkl's page, which has the C64 Screen and Data Streams pages.
+- **Yes** (preselected): after the firmware it writes the two scripts and then replaces the page with prkl's, which has the C64 Screen and Data Streams pages.
 - **No**: the file stays as it is. Choose this if you have edited the page yourself, or want to keep the official one.
 
 If the page cannot be written the loader says so and carries on; the firmware is already installed at that point. The SoftPatch never writes the page, so a SoftPatch start shows whatever page is in flash.
@@ -208,7 +208,7 @@ To install the page by hand, with FTP enabled on the machine:
 
     ./upload-html.sh <address of the machine>
 
-or copy `html/index.html` to `/Flash/html/index.html` yourself. The official updater installs the official page again.
+or copy `html/special.js`, `html/cbm_prg_studio.js` and `html/index.html` to `/Flash/html/` yourself. The official updater installs the official page again. It leaves the two scripts in place, unused by the official page, unless you answer Yes to its "Reformat Flash Memory?": that empties the flash disk.
 
 Notes:
 
