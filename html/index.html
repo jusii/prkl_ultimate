@@ -326,7 +326,7 @@ $(document).ready(async function () {
     });
 
     // Track navigation and close BASIC editor dialogs when switching tabs.
-    $('#showwelcome, #showsidplay, #showrunner, #showterminal, #showtokenizer').on('click', function () {
+    $('#showwelcome, #showsidplay, #showrunner, #showterminal, #showtokenizer, #showscreenview, #showstreams').on('click', function () {
         saveActiveTab(this.id === 'showtokenizer' ? 'tokenizer' : null);
         $("#customModalOverlay, #reloadModalOverlay").hide();
     });
