@@ -372,6 +372,63 @@ int main(int argc, char **argv)
     home->find_item(0x01)->get_display_string(row + 64, 38, 1, 2);
     check(contains(row + 64, "/USB0/games") && !contains(row + 64, "..."), "a value that fits is shown whole");
 
+    printf("-- a .cfg line longer than the reader's buffer\n");
+    StreamTextLog long_log(4096);
+    char oversized[512];
+    memset(oversized, 'x', 400);
+    strcpy(oversized + 400, "\n[Home]\nHome Directory=/Temp/ok\n");
+    MemFile oversized_in;
+    oversized_in.load(oversized);
+    check(!ConfigIO::S_read_from_file(&oversized_in, &long_log), "an oversized CFG line is rejected");
+    check(contains(long_log.getText(), "Line 1: Line too long."), "the log names the line");
+    check(!strcmp(home->get_string(0x01), "/Temp/ok"), "the line after an oversized CFG line is read intact");
+
+    char oversized_last[512];
+    strcpy(oversized_last, "[Home]\n");
+    memset(oversized_last + 7, 'x', 400);
+    oversized_last[407] = 0;
+    MemFile oversized_last_in;
+    oversized_last_in.load(oversized_last);
+    check(!ConfigIO::S_read_from_file(&oversized_last_in, &long_log), "an oversized last line without a line end is rejected");
+
+    char oversized_header[512];
+    strcpy(oversized_header, "[Home]\nHome Directory=/Temp/kept\n[");
+    int header_at = strlen(oversized_header);
+    memset(oversized_header + header_at, 'x', 400);
+    strcpy(oversized_header + header_at + 400, "]\nHome Directory=/Temp/other\n");
+    MemFile oversized_header_in;
+    oversized_header_in.load(oversized_header);
+    check(!ConfigIO::S_read_from_file(&oversized_header_in, &long_log), "an oversized store header is rejected");
+    check(!strcmp(home->get_string(0x01), "/Temp/kept"), "items after an oversized store header stay out of the previous store");
+
+    // 127 characters is the longest line the buffer holds
+    char longest[160];
+    strcpy(longest, "[Home]\n");
+    memset(longest + 7, ' ', 127);
+    memcpy(longest + 7, "Home Directory=/Temp/fits", 25);
+    strcpy(longest + 7 + 127, "\n");
+    MemFile longest_in;
+    StreamTextLog fits_log(4096);
+    longest_in.load(longest);
+    check(ConfigIO::S_read_from_file(&longest_in, &fits_log) && !strncmp(home->get_string(0x01), "/Temp/fits", 10),
+          "a line of 127 characters is still read");
+
+    char full[120];
+    strcpy(full, "[Home]\nHome Directory=");
+    memset(full + 22, 'z', 90);
+    strcpy(full + 112, "\n");
+    MemFile full_in;
+    full_in.load(full);
+    ConfigIO::S_read_from_file(&full_in, &fits_log);
+    check(strlen(home->get_string(0x01)) == 79, "a value longer than the item is cut to the item's length and terminated");
+
+    StreamTextLog name_log(4096);
+    MemFile long_name_in;
+    long_name_in.load("[Home]\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n");
+    check(!ConfigIO::S_read_from_file(&long_name_in, &name_log), "a long line without '=' is rejected");
+    check(contains(name_log.getText(), "item 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'."),
+          "and the item name in the log stops at 40 characters");
+
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

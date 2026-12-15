@@ -244,21 +244,39 @@ bool ConfigIO :: S_read_from_file(File *f, StreamTextLog *log)
     int linenr = 0;
 
     while(1) {
-        for(int i=0;i<128;) {
+        int length = 0;
+        bool overflow = false;
+        while (1) {
             FRESULT fres = f->read(&c, 1, &tr);
             if ((fres == FR_OK) && tr) {
                 if (c == 0x0D) {
                     continue;
                 }
                 if (c == 0x0A) {
-                    line[i] = 0;
+                    line[length] = 0;
                     linenr++;
                     break;
                 }
-                line[i++] = c;
+                if (length < (int)sizeof(line) - 1) {
+                    line[length++] = c;
+                } else {
+                    overflow = true;
+                }
             } else {
-                return allOK;
+                if (overflow) { // a last line without a line end
+                    log->format("Line %d: Line too long.\n", linenr + 1);
+                }
+                return allOK && !overflow;
             }
+        }
+        if (overflow) {
+            log->format("Line %d: Line too long.\n", linenr);
+            allOK = false;
+            if (line[0] == '[') { // the items that follow belong to a store that was not read
+                store = NULL;
+                in_unknown_store = true;
+            }
+            continue;
         }
         if ((line[0] == '#') || (line[0] == ';')) {
             continue;
@@ -266,7 +284,7 @@ bool ConfigIO :: S_read_from_file(File *f, StreamTextLog *log)
         if (line[0] == '[') {
             store = NULL;
             in_unknown_store = false;
-            for(int i=1;i<128;i++) {
+            for(int i=1;i<length;i++) {
                 if (line[i] == ']') {
                     line[i] = 0;
                     store = cm->find_store(line + 1);
@@ -338,7 +356,7 @@ static bool equal_ignoring_outer_space(const char *a, const char *b)
 
 t_cfg_line_result ConfigIO :: S_read_store_element(ConfigStore *st, const char *line, int linenr, StreamTextLog *log)
 {
-    char itemname[40];
+    char itemname[41] = { 0 }; // terminated when no '=' falls within the first 40 characters
     const char *valuestr = 0;
     // first look for the first occurrence of '='
     int len = strlen(line);
@@ -406,6 +424,7 @@ t_cfg_line_result ConfigIO :: S_read_store_element(ConfigStore *st, const char *
         // the same choice.
         if (strncmp(item->string, valuestr, item->definition->max) != 0) {
             strncpy(item->string, valuestr, item->definition->max);
+            item->string[item->definition->max] = 0;
             st->staleEffect = true;
             st->staleFlash = true;
         }
