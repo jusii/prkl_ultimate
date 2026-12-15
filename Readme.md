@@ -212,7 +212,7 @@ or copy `html/special.js`, `html/cbm_prg_studio.js` and `html/index.html` to `/F
 
 Notes:
 
-- The C64 Screen page shows text screens only. Bitmap graphics, sprites and custom character sets are not drawn. The Ultimate menu is shown without its colours.
+- The C64 Screen page shows text screens only. Bitmap graphics, sprites and custom character sets are not drawn. While the Ultimate menu is open the page shows the menu, read from the menu itself (`GET /v1/machine:menu_screen`); that read does not stop the C64. The menu is drawn on the C64's default blue, not its own background.
 - Reading the screen stops the C64 many times for a very short moment. A program with tight timing can glitch while the page is on "Play".
 - On "Play" the page reads once a second, and not at all while its tab is hidden. While a disk drive works it holds the picture. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - The video stream has its own packet format. A normal player cannot show it. [vlc-u64stream](https://github.com/jusii/vlc-u64stream) is a VLC plugin for it; the "Open in Player" buttons hand VLC a playlist.

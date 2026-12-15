@@ -1266,6 +1266,15 @@ $(document).ready(async function () {
     }
 
     async function drawScreen() {
+        // While the Ultimate menu is open, screen memory holds the C64
+        // program's screen, not the menu. The menu's own screen is asked
+        // first: 2000 bytes (characters, then colours) while it is open, 404
+        // while it is not. It is copied from the menu and does not stop the C64.
+        let menu = await make_binary_get_request("http://" + serverIP + "/v1/machine:menu_screen", {});
+        if (menu[0] === 200 && menu[1].length === 2000) {
+            paintScreen([200, menu[1].subarray(0, 1000)], [200, menu[1].subarray(1000, 2000)], [0, null], fontMode !== 'c64');
+            return;
+        }
         // drive_idle: a read stops the C64 for a moment, which can spoil a disk
         // transfer. Asked this way the device answers 423 while a drive works,
         // and the picture stays as it is until the drive has stopped.
@@ -1287,18 +1296,21 @@ $(document).ready(async function () {
             $('#screenstatus').text('Read failed (' + chars[0] + '/' + cols[0] + ')');
             return;
         }
-        let haveVic = (vic[0] === 200 && vic[1].length === 10);
-        if (haveVic) {
-            // bit 1: 0 = charset 1 (uppercase+graphics), 1 = charset 2 (lowercase+uppercase)
-            charsetBase = (vic[1][0] & 0x02) ? 0x800 : 0;
-        }
-
         // Pick font: menu font for the Ultimate menu, C64 ROM otherwise.
         // Auto detection uses three signals; >=2 hits = menu.
         let useMenuFont;
         if (fontMode === 'c64') useMenuFont = false;
         else if (fontMode === 'menu') useMenuFont = true;
         else useMenuFont = detectMenuMode(chars[1]);
+        paintScreen(chars, cols, vic, useMenuFont);
+    }
+
+    function paintScreen(chars, cols, vic, useMenuFont) {
+        let haveVic = (vic[0] === 200 && vic[1].length === 10);
+        if (haveVic) {
+            // bit 1: 0 = charset 1 (uppercase+graphics), 1 = charset 2 (lowercase+uppercase)
+            charsetBase = (vic[1][0] & 0x02) ? 0x800 : 0;
+        }
         const activeROM = useMenuFont ? menuFont : charROM;
         const activeBase = useMenuFont ? 0 : charsetBase;
         let canvas = document.getElementById('screencanvas');
