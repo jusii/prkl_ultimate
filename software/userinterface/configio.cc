@@ -235,7 +235,7 @@ void ConfigIO :: S_write_store_to_file(ConfigStore *st, File *f)
 bool ConfigIO :: S_read_from_file(File *f, StreamTextLog *log)
 {
     char c;
-    char line[128];
+    char line[320]; // an item name, '=', and a configuration string of up to 255 bytes
     uint32_t tr;
     bool allOK = true;
     ConfigStore *store = NULL;

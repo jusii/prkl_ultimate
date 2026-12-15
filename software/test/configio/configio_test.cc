@@ -401,17 +401,42 @@ int main(int argc, char **argv)
     check(!ConfigIO::S_read_from_file(&oversized_header_in, &long_log), "an oversized store header is rejected");
     check(!strcmp(home->get_string(0x01), "/Temp/kept"), "items after an oversized store header stay out of the previous store");
 
-    // 127 characters is the longest line the buffer holds
-    char longest[160];
+    // 319 characters is the longest line the buffer holds
+    char longest[400];
     strcpy(longest, "[Home]\n");
-    memset(longest + 7, ' ', 127);
+    memset(longest + 7, ' ', 319);
     memcpy(longest + 7, "Home Directory=/Temp/fits", 25);
-    strcpy(longest + 7 + 127, "\n");
+    strcpy(longest + 7 + 319, "\n");
     MemFile longest_in;
     StreamTextLog fits_log(4096);
     longest_in.load(longest);
     check(ConfigIO::S_read_from_file(&longest_in, &fits_log) && !strncmp(home->get_string(0x01), "/Temp/fits", 10),
-          "a line of 127 characters is still read");
+          "a line of 319 characters is still read");
+
+    char one_more[400];
+    strcpy(one_more, "[Home]\n");
+    memset(one_more + 7, ' ', 320);
+    memcpy(one_more + 7, "Home Directory=/Temp/toolong", 28);
+    strcpy(one_more + 7 + 320, "\n");
+    MemFile one_more_in;
+    StreamTextLog one_more_log(4096);
+    one_more_in.load(one_more);
+    check(!ConfigIO::S_read_from_file(&one_more_in, &one_more_log) && contains(one_more_log.getText(), "Line 2: Line too long.")
+          && !strncmp(home->get_string(0x01), "/Temp/fits", 10), "a line of 320 characters is skipped");
+
+    // What a later firmware saves: an item this one lacks, with a 255-character value.
+    char newer[400];
+    strcpy(newer, "[Home]\nPartition config file=");
+    int newer_at = strlen(newer);
+    memset(newer + newer_at, 'p', 255);
+    strcpy(newer + newer_at + 255, "\nHome Directory=/Temp/after\n");
+    MemFile newer_in;
+    StreamTextLog newer_log(4096);
+    newer_in.load(newer);
+    check(ConfigIO::S_read_from_file(&newer_in, &newer_log), "a 255-character value of an item this firmware lacks is no error");
+    check(contains(newer_log.getText(), "Line 2: Item 'Partition config file' not found in this store [Home]; ignored.")
+          && !contains(newer_log.getText(), "too long"), "the log names it as an unknown item, not as a long line");
+    check(!strcmp(home->get_string(0x01), "/Temp/after"), "and the line after it is applied");
 
     char full[120];
     strcpy(full, "[Home]\nHome Directory=");
