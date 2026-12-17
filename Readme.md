@@ -181,17 +181,19 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 1. Have the official firmware as a boot menu entry: in MultiCore press F3 (File Browser), select the official `update_1.2.1.ue2` and press **A**.
 2. Download `Prkl_<version>.txp` from the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
 3. Put an SD card in the slot. In the File Browser select the `.txp` and press **P**. MultiCore copies it to `/SD/patches/` and names the entries that offer it.
-4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it what the countdown starts. For the countdown the 1.2.1 entry must also be the auto entry (F5, **A**). RETURN on the row itself always starts the plain firmware.
+4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. The menu has three rows on MultiCore 0.3.3: "Start with its settings", `prkl <version> [Patch]` and "Start with default settings". Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it what the countdown starts. For the countdown the 1.2.1 entry must also be the auto entry (F5, **A**). RETURN on the row itself always starts the plain firmware.
 5. For a new prkl version, do the same with the new file.
 6. To remove prkl, delete the file from `/SD/patches/` (File Browser, DEL twice).
 
-Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.0 with prkl 1.2.1s2p21.
+Steps 3 and 4 (a start by RETURN) were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. Steps 1 and 6 and the countdown were walked on MultiCore 0.3.0 with prkl 1.2.1s2p21.
+
+MultiCore 0.3.3 keeps settings for each firmware it starts. After a start of the `.txp` it wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card. prkl's settings were the same before and after.
 
 The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page left in flash still reads the screen without asking for idle drives, so keep its Screen view closed during disk transfers.
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on a machine with MultiCore 0.3.0 RC2 and on one with 0.3.0, and both stopped as described.
+The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0 and 0.3.3, and both stopped as described.
 
 - **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.
