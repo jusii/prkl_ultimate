@@ -4,6 +4,7 @@
 #include "pattern.h"
 #include "u64.h"
 #include "product.h"
+#include "search_text.h"
 
 #include "lwip/ip_addr.h"
 
@@ -159,6 +160,7 @@ JSON *Assembly :: take_response_json(void)
         return NULL;
     }
     JSON *json = convert_buffer_to_json(body);
+    search_decode_strings(json); // titles and names as text, not as they are escaped in JSON
     too_large = body->overflow; // over the size limit, or over the token limit
     response.userContext = NULL;
     delete body;
