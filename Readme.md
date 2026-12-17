@@ -182,13 +182,13 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 1. Have the official firmware as a boot menu entry: in MultiCore press F3 (File Browser), select the official `update_1.2.1.ue2` and press **A**.
 2. Download `Prkl_<version>.txp` from the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
 3. Put an SD card in the slot. In the File Browser select the `.txp` and press **P**. MultiCore copies it to `/SD/patches/` and names the entries that offer it.
-4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. The menu has three rows on MultiCore 0.3.3: "Start with its settings", `prkl <version> [Patch]` and "Start with default settings". Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it what the countdown starts. For the countdown the 1.2.1 entry must also be the auto entry (F5, **A**). RETURN on the row itself always starts the plain firmware.
+4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. The menu has three rows on MultiCore 0.3.3: "Start with its settings", `prkl <version> [Patch]` and "Start with default settings". Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it the entry's auto config. With the auto config set, RETURN on the row of the entry starts prkl too, and so does switching the power on when the 1.2.1 entry is the auto entry (F5, **A**) and MultiCore's boot behaviour is "Auto". Without an auto config, RETURN on the row starts the plain firmware. MultiCore 0.3.0 was different: it started the auto entry after a countdown, and RETURN on the row always started the plain firmware.
 5. For a new prkl version, do the same with the new file.
 6. To remove prkl, delete the file from `/SD/patches/` (File Browser, DEL twice).
 
-Steps 3 and 4 (a start by RETURN) were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. Steps 1 and 6 and the countdown were walked on MultiCore 0.3.0 with prkl 1.2.1s2p21.
+Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
 
-MultiCore 0.3.3 keeps settings for each firmware it starts. After a start of the `.txp` it wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card. prkl's settings were the same before and after.
+MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
 The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page left in flash still reads the screen without asking for idle drives, so keep its Screen view closed during disk transfers.
 
