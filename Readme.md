@@ -80,6 +80,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **The settings "Enter Home on Startup" and "Home Directory"** are in the User Interface Settings. The official build leaves both out. (Read from the official source; not compared on a machine.)
 - **With "Enter Home on Startup" enabled, the file browser starts in the home directory**, at power-on and in a telnet session. The official build does neither. (Read from the official source; not compared on a machine.)
 - **"New Search" is in the task menu.** The official build leaves it out. (Read from the official source; not compared on a machine.)
+- **"SID Detected Socket 1" and "SID Detected Socket 2" cannot be set over REST or from a `.cfg` file.** The supply voltage of a SID socket follows them, so only the detection at start sets them. REST answers 400 unless the value is the one the item already has; a line for them in a `.cfg` is skipped and the rest of the file is loaded. The official firmware accepts both.
 
 ---
 
