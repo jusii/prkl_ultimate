@@ -66,6 +66,16 @@ bool set_item(ResponseWrapper *resp, ConfigItem *item, const char *valuestr)
 {
     bool found = false;
     int value;
+    if (item->isDetected()) {
+        // What the firmware found is not for a client to change: the supply of a SID socket
+        // follows it. The value it already has is accepted, so that a client can write back
+        // a whole configuration it has read.
+        if (item->holds(valuestr)) {
+            return true;
+        }
+        resp->error("Item '%s' shows what was detected and cannot be set.", item->definition->item_text);
+        return false;
+    }
     if (item->definition->type == CFG_TYPE_VALUE) {
         int value = strtol(valuestr, NULL, 0);
         if (value < item->definition->min || value > item->definition->max) {

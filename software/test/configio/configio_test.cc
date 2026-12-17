@@ -322,6 +322,134 @@ int main(int argc, char **argv)
     from_one->previous(1);
     check(from_one->getValue() == 3, "- wraps from its minimum to its maximum");
 
+    printf("-- an item that holds what was detected is not set from a file\n");
+    ConfigItem *chip = sid->find_item(0x01);
+    chip->setValue(1); // 8580 found
+    chip->setDetected(true);
+    MemFile other_machine;
+    StreamTextLog log_det(4096);
+    other_machine.load("[SID Socket 1: PDsid]\nEmulation Mode=6581\n8580 Lowest Filt Freq= ~70\n\n");
+    ok = ConfigIO::S_read_from_file(&other_machine, &log_det);
+    check(ok, "a file that names another value for it still loads");
+    check(sid->get_value(0x01) == 1, "the detected value stands");
+    check(sid->get_value(0x02) == 2, "the items after it are applied");
+    check(contains(log_det.getText(), "Emulation Mode"), "the log names the ignored line");
+    MemFile same_machine;
+    StreamTextLog log_same(4096);
+    same_machine.load("[SID Socket 1: PDsid]\nEmulation Mode=8580\n\n");
+    ok = ConfigIO::S_read_from_file(&same_machine, &log_same);
+    check(ok && (log_same.getLength() == 0), "the value it already has is passed over without a word");
+    check(chip->holds("8580") && chip->holds(" 8580 ") && !chip->holds("6581") && !chip->holds(""),
+          "holds() compares with the value the item has");
+    chip->setDetected(false);
+
+    {
+        printf("-- a text value longer than its settings row\n");
+        static t_cfg_definition home_defs[] = {
+            { 0x01, CFG_TYPE_STRING, "Home Directory", "%s", NULL, 0, 79, (long int)"" },
+            { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 }
+        };
+        ConfigStore *home = new ConfigStore(NULL, "Home", home_defs, NULL);
+        cm->add_custom_store(home);
+        char long_path[80];
+        memset(long_path, 'x', sizeof(long_path) - 1);
+        memcpy(long_path, "/USB0/", 6);
+        long_path[79] = 0;
+        home->set_string(0x01, long_path);
+        // A 38-column row takes 41 bytes; guard the bytes around it.
+        char row[41 + 2 * 64];
+        memset(row, 'G', sizeof(row));
+        home->find_item(0x01)->get_display_string(row + 64, 38, 1, 2);
+        bool guarded = true;
+        for (int i = 0; i < 64; i++) {
+            guarded = guarded && (row[i] == 'G') && (row[64 + 41 + i] == 'G');
+        }
+        check(guarded, "a 79-character value is drawn inside the row buffer");
+        check(!strncmp(row + 64, "Home Directory ", 15), "the item name stays readable beside a long value");
+        check(contains(row + 64, "/USB0/xxxxxxxxxxxxxx...") && (strlen(row + 64) == 40),
+              "a long value is cut to the row and ends in \"...\"");
+        home->set_string(0x01, "/USB0/games");
+        memset(row, 'G', sizeof(row));
+        home->find_item(0x01)->get_display_string(row + 64, 38, 1, 2);
+        check(contains(row + 64, "/USB0/games") && !contains(row + 64, "..."), "a value that fits is shown whole");
+
+        printf("-- a .cfg line longer than the reader's buffer\n");
+        StreamTextLog long_log(4096);
+        char oversized[512];
+        memset(oversized, 'x', 400);
+        strcpy(oversized + 400, "\n[Home]\nHome Directory=/Temp/ok\n");
+        MemFile oversized_in;
+        oversized_in.load(oversized);
+        check(!ConfigIO::S_read_from_file(&oversized_in, &long_log), "an oversized CFG line is rejected");
+        check(contains(long_log.getText(), "Line 1: Line too long."), "the log names the line");
+        check(!strcmp(home->get_string(0x01), "/Temp/ok"), "the line after an oversized CFG line is read intact");
+
+        char oversized_last[512];
+        strcpy(oversized_last, "[Home]\n");
+        memset(oversized_last + 7, 'x', 400);
+        oversized_last[407] = 0;
+        MemFile oversized_last_in;
+        oversized_last_in.load(oversized_last);
+        check(!ConfigIO::S_read_from_file(&oversized_last_in, &long_log), "an oversized last line without a line end is rejected");
+
+        char oversized_header[512];
+        strcpy(oversized_header, "[Home]\nHome Directory=/Temp/kept\n[");
+        int header_at = strlen(oversized_header);
+        memset(oversized_header + header_at, 'x', 400);
+        strcpy(oversized_header + header_at + 400, "]\nHome Directory=/Temp/other\n");
+        MemFile oversized_header_in;
+        oversized_header_in.load(oversized_header);
+        check(!ConfigIO::S_read_from_file(&oversized_header_in, &long_log), "an oversized store header is rejected");
+        check(!strcmp(home->get_string(0x01), "/Temp/kept"), "items after an oversized store header stay out of the previous store");
+
+        // 319 characters is the longest line the buffer holds
+        char longest[400];
+        strcpy(longest, "[Home]\n");
+        memset(longest + 7, ' ', 319);
+        memcpy(longest + 7, "Home Directory=/Temp/fits", 25);
+        strcpy(longest + 7 + 319, "\n");
+        MemFile longest_in;
+        StreamTextLog fits_log(4096);
+        longest_in.load(longest);
+        check(ConfigIO::S_read_from_file(&longest_in, &fits_log) && !strncmp(home->get_string(0x01), "/Temp/fits", 10),
+              "a line of 319 characters is still read");
+
+        char one_more[400];
+        strcpy(one_more, "[Home]\n");
+        memset(one_more + 7, ' ', 320);
+        memcpy(one_more + 7, "Home Directory=/Temp/toolong", 28);
+        strcpy(one_more + 7 + 320, "\n");
+        MemFile one_more_in;
+        StreamTextLog one_more_log(4096);
+        one_more_in.load(one_more);
+        check(!ConfigIO::S_read_from_file(&one_more_in, &one_more_log) && contains(one_more_log.getText(), "Line 2: Line too long.")
+              && !strncmp(home->get_string(0x01), "/Temp/fits", 10), "a line of 320 characters is skipped");
+
+        // What a later firmware saves: an item this one lacks, with a 255-character value.
+        char newer[400];
+        strcpy(newer, "[Home]\nPartition config file=");
+        int newer_at = strlen(newer);
+        memset(newer + newer_at, 'p', 255);
+        strcpy(newer + newer_at + 255, "\nHome Directory=/Temp/after\n");
+        MemFile newer_in;
+        StreamTextLog newer_log(4096);
+        newer_in.load(newer);
+        check(ConfigIO::S_read_from_file(&newer_in, &newer_log), "a 255-character value of an item this firmware lacks is no error");
+        check(contains(newer_log.getText(), "Line 2: Item 'Partition config file' not found in this store [Home]; ignored.")
+              && !contains(newer_log.getText(), "too long"), "the log names it as an unknown item, not as a long line");
+        check(!strcmp(home->get_string(0x01), "/Temp/after"), "and the line after it is applied");
+
+        char full[120];
+        strcpy(full, "[Home]\nHome Directory=");
+        memset(full + 22, 'z', 90);
+        strcpy(full + 112, "\n");
+        MemFile full_in;
+        full_in.load(full);
+        ConfigIO::S_read_from_file(&full_in, &fits_log);
+        check(strlen(home->get_string(0x01)) == 79, "a value longer than the item is cut to the item's length and terminated");
+    }
+
+    printf("-- upstream's checks of long paths and long lines\n");
     static t_cfg_definition path_defs[] = {
         { 0x01, CFG_TYPE_STRING, "Partition config file", "%s", NULL, 0, 255, (long int)"" },
         { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 }

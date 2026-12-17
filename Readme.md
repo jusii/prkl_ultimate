@@ -7,7 +7,7 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p21`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `21`.
+Current version: **`1.2.1s2p22`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `22`.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -77,6 +77,14 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - Some things Gideon's code has and the official 1.2.1 build leaves out are switched on: the network interfaces are listed in the file browser (as in prkl 1.1.0), the Wi-Fi access point list scans again when it is empty, Wi-Fi comes up at start when the module is already connected, and the modem offers the "Turbo232" hardware mode.
 - The search opens with a box to pick the service, because there are two by default.
 - **A search lists up to 100 results**, as in Spiffy's firmware. The official firmware asks for the first 20. If an answer is larger than the firmware can hold, it says so instead of showing part of it.
+- **Search results show the characters a service escapes.** A title sent as `Castles \u0026 Dungeons` is listed as "Castles & Dungeons", and `\"`, `\\` and `\/` become the quote, the backslash and the slash. The official firmware lists the escape as it was sent. An escape for a control character (`\n`, `\t`, `\u000a`) stays as text, so that no line break gets into a title or a file name. This is for search answers only: the REST API and the files the firmware stores read and write JSON exactly as the official firmware does.
+- **The settings "Enter Home on Startup" and "Home Directory"** are in the User Interface Settings. The official build leaves both out.
+- **With "Enter Home on Startup" enabled, the file browser starts in the home directory**, at power-on and in a telnet session. The official build does neither. (Read from the official source; not compared on a machine.)
+- **"New Search" is in the task menu.** The official build leaves it out.
+- **"SID Detected Socket 1" and "SID Detected Socket 2" cannot be set over REST or from a `.cfg` file.** The supply voltage of a SID socket follows them, so only the detection at start sets them. REST answers 400 unless the value is the one the item already has; a line for them in a `.cfg` is skipped and the rest of the file is loaded. The official firmware accepts both. The refusal of a different value was tested on a PC only, not on a machine: the test machine has SID chips fitted, and a wrong value there would put the wrong voltage on a chip.
+- **"Save C64 Memory" saves the C64's RAM.** The file holds the 64 KB of RAM, also the RAM under the BASIC and KERNAL ROMs and under the I/O area, whether the menu is open on the C64 screen or used over the network. The official firmware reads through the bus instead: with the menu open on the C64 screen large parts of the file are `$FF` or `$00`, with the machine running the file holds the ROMs and the I/O registers, and after a pause over REST it holds an old screen. The fix is Christian Gleissner's, from Gideon's code (issue #978).
+- **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
+- **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
 
 ---
 
@@ -165,7 +173,7 @@ A SoftPatch needs no way back: power off, power on.
 
 - **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
 - **Register it once.** Select the file in MultiCore's file browser and press **P**. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
-- **The SoftPatch and the FlashPatch do nothing there.** Both show "Start the patch via config or .txp" and restart the machine. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
+- **The SoftPatch and the FlashPatch do nothing there.** Both show "MultiCore is installed. Start the patch from its Config menu (.txp)." and restart the machine, without announcing a start or a flash write. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
 
 The `.txp` is built to MultiCore's specification for it (T271). prkl was tested with Wi-Fi module firmware 1.14, the one official 1.2.1 installs.
 
@@ -174,17 +182,19 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 1. Have the official firmware as a boot menu entry: in MultiCore press F3 (File Browser), select the official `update_1.2.1.ue2` and press **A**.
 2. Download `Prkl_<version>.txp` from the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
 3. Put an SD card in the slot. In the File Browser select the `.txp` and press **P**. MultiCore copies it to `/SD/patches/` and names the entries that offer it.
-4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it what the countdown starts. For the countdown the 1.2.1 entry must also be the auto entry (F5, **A**). RETURN on the row itself always starts the plain firmware.
+4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. The menu has three rows on MultiCore 0.3.3: "Start with its settings", `prkl <version> [Patch]` and "Start with default settings". Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it the entry's auto config. With the auto config set, RETURN on the row of the entry starts prkl too, and so does switching the power on when the 1.2.1 entry is the auto entry (F5, **A**) and MultiCore's boot behaviour is "Auto". Without an auto config, RETURN on the row starts the plain firmware. MultiCore 0.3.0 was different: it started the auto entry after a countdown, and RETURN on the row always started the plain firmware.
 5. For a new prkl version, do the same with the new file.
 6. To remove prkl, delete the file from `/SD/patches/` (File Browser, DEL twice).
 
-Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.0 with prkl 1.2.1s2p21.
+Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
+
+MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
 The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page left in flash still reads the screen without asking for idle drives, so keep its Screen view closed during disk transfers.
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on a machine with MultiCore 0.3.0 RC2 and on one with 0.3.0, and both stopped as described.
+The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0 and 0.3.3, and both stopped as described.
 
 - **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.

@@ -4,6 +4,7 @@
 #include "pattern.h"
 #include "u64.h"
 #include "product.h"
+#include "search_text.h"
 
 #include "lwip/ip_addr.h"
 
@@ -158,8 +159,9 @@ JSON *Assembly :: receive_json(HTTPREQ_CALLBACK collect)
     if (!body) {
         return NULL;
     }
-    too_large = body->overflow;
     JSON *json = complete ? convert_buffer_to_json(body) : NULL;
+    search_decode_strings(json); // titles and names as text, not as they are escaped in JSON
+    too_large = body->overflow; // over the size limit, or over the token limit
     delete body;
     return json;
 }
