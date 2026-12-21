@@ -53,6 +53,10 @@ class BlingBoard : public ConfigurableObject
     volatile uint8_t intensity, sidsel, pattern, autosid;
     volatile uint8_t hue, tint, offset, soft_start;
     volatile uint8_t power;
+    // LED 70 in the shifting patterns: the ring position it reads while held,
+    // and the map entry the pattern itself gave it
+    volatile uint8_t power_pos, led70_entry;
+    volatile bool power_mapped;
     volatile int speed;
 
     int model;
@@ -79,6 +83,8 @@ class BlingBoard : public ConfigurableObject
     void ClearColors(void);
     void ShiftInColor(RGB &color);
     void ConfigurePattern(void);
+    void MapPowerLed(uint8_t pos);
+    void HoldPowerLed(bool scaled);
 public:
     BlingBoard();
     void effectuate_settings(void);
