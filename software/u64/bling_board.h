@@ -25,6 +25,11 @@
 
 #define CFG_LED_PATTERN       0x0B
 #define CFG_LED_AUTOSID       0x0C
+#define CFG_LED_POWER         0x0D
+
+#define POWER_LED_FOLLOW      0
+#define POWER_LED_GREEN       1
+#define POWER_LED_RED         2
 
 #define LED_MAP       0xFC
 #define LED_STARTADDR 0xFD
@@ -47,6 +52,7 @@ class BlingBoard : public ConfigurableObject
     volatile led_mode_t mode;
     volatile uint8_t intensity, sidsel, pattern, autosid;
     volatile uint8_t hue, tint, offset, soft_start;
+    volatile uint8_t power;
     volatile int speed;
 
     int model;
@@ -56,6 +62,7 @@ class BlingBoard : public ConfigurableObject
     static void task(void *);
     void run(void);
     static int hot_effectuate(ConfigItem *item);
+    static int hot_power_led(ConfigItem *item);
     void setup_config_menu(void);
     void play_boot_pattern(void);
     void boot_pattern_starlight(void);

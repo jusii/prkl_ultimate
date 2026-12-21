@@ -38,6 +38,7 @@ extern const char *color_tints[];
 
 static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Default", "Programmatic" };
 static const char *patterns[] = { "Single Color", "Left to Right", "Right to Left", "Outward", "Circular"  };
+static const char *power_leds[] = { "Follow lighting", "Green", "Red" };
 static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiSID1-D",
                                 "UltiSID2-A", "UltiSID2-B", "UltiSID2-C", "UltiSID2-D" };
 
@@ -51,6 +52,7 @@ static struct t_cfg_definition cfg_definition[] = {
     { CFG_LED_INTENSITY,        CFG_TYPE_VALUE, "Strip Intensity",              "%d", NULL,         0, 31,  6  },
     { CFG_LED_FIXED_COLOR,      CFG_TYPE_ENUM,  "Fixed Color",                  "%s", fixed_colors, 0, 24, 15  },
     { CFG_LED_FIXED_TINT,       CFG_TYPE_ENUM,  "Color tint",                   "%s", color_tints,  0,  3,  0  },
+    { CFG_LED_POWER,            CFG_TYPE_ENUM,  "Power LED",                    "%s", power_leds,   0,  2,  0  },
     { CFG_TYPE_END,             CFG_TYPE_END,    "", "", NULL, 0, 0, 0 }
 };
 
@@ -132,6 +134,18 @@ static inline RGB apply_intensity(RGB c, uint8_t t)
     return o;
 }
 
+// LED 70 is the power LED. "Follow lighting" keeps the green it always had.
+static inline RGB power_led_color(uint8_t power)
+{
+    RGB c;
+    if (power == POWER_LED_RED) {
+        c.r = 0xFF; c.g = 0; c.b = 0;
+    } else {
+        c.r = 0; c.g = 0xFF; c.b = 0;
+    }
+    return c;
+}
+
 // After tint/brightness:
 static inline void apply_gamma_inplace(RGB *c)
 {
@@ -166,9 +180,11 @@ BlingBoard :: BlingBoard()
     cfg->set_change_hook(CFG_LED_FIXED_COLOR, BlingBoard :: hot_effectuate);
     cfg->set_change_hook(CFG_LED_FIXED_TINT,  BlingBoard :: hot_effectuate);
     cfg->set_change_hook(CFG_LED_SIDSELECT,   BlingBoard :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_POWER,       BlingBoard :: hot_power_led);
     cfg->hide();
 
     offset = 0;
+    power = POWER_LED_FOLLOW;
     xTaskCreate( BlingBoard :: task, "Bling Controller", configMINIMAL_STACK_SIZE, this, PRIO_REALTIME, NULL );
 }
 
@@ -409,6 +425,7 @@ void BlingBoard :: play_boot_pattern(void)
     tint      = cfg->get_value(CFG_LED_FIXED_TINT);
     sidsel    = cfg->get_value(CFG_LED_SIDSELECT);
     autosid   = cfg->get_value(CFG_LED_AUTOSID);
+    power     = cfg->get_value(CFG_LED_POWER);
 
     ClearColors();
 
@@ -623,11 +640,13 @@ void BlingBoard :: run(void)
             LEDSTRIP_DATA[1] = 0;
             LEDSTRIP_DATA[2] = 0;
 
-            LEDSTRIP_DATA[3] = 0xff;
-            LEDSTRIP_DATA[4] = 0;
-            LEDSTRIP_DATA[5] = 0;
+            fixed = power_led_color(power);
+            LEDSTRIP_DATA[3] = fixed.g;
+            LEDSTRIP_DATA[4] = fixed.r;
+            LEDSTRIP_DATA[5] = fixed.b;
 
-            LEDSTRIP_INTENSITY = 0;
+            // keys dark; a chosen power LED colour stays lit
+            LEDSTRIP_INTENSITY = (power == POWER_LED_FOLLOW) ? 0 : intensity << 2;
             LEDSTRIP_FROM = 0x00;
             LEDSTRIP_START = 0;
             if (autosid && (v_total > 0)) {
@@ -650,9 +669,10 @@ void BlingBoard :: run(void)
             LEDSTRIP_DATA[1] = fixed.r;
             LEDSTRIP_DATA[2] = fixed.b;
 
-            LEDSTRIP_DATA[3] = 0xff;
-            LEDSTRIP_DATA[4] = 0;
-            LEDSTRIP_DATA[5] = 0;
+            fixed = power_led_color(power);
+            LEDSTRIP_DATA[3] = fixed.g;
+            LEDSTRIP_DATA[4] = fixed.r;
+            LEDSTRIP_DATA[5] = fixed.b;
 
             LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_FROM = 0x00;
@@ -808,6 +828,7 @@ void BlingBoard :: effectuate_settings(void)
     tint      = cfg->get_value(CFG_LED_FIXED_TINT);
     sidsel    = cfg->get_value(CFG_LED_SIDSELECT);
     autosid   = cfg->get_value(CFG_LED_AUTOSID);
+    power     = cfg->get_value(CFG_LED_POWER);
 
     if(mode == e_led_default) {
         if(model == 1) { // starlight
@@ -837,11 +858,16 @@ void BlingBoard :: effectuate_settings(void)
 
 void BlingBoard :: update_menu()
 {
-    switch(cfg->get_value(CFG_LED_MODE)) {
+    int led_mode = cfg->get_value(CFG_LED_MODE);
+    cfg->find_item(CFG_LED_POWER)->setEnabled(led_mode != e_led_programmatic);
+
+    switch(led_mode) {
     case e_led_off:
     case e_led_programmatic:
         cfg->find_item(CFG_LED_PATTERN)->setEnabled(false);
-        cfg->find_item(CFG_LED_INTENSITY)->setEnabled(false);
+        // in Off, the brightness still sets a chosen power LED colour
+        cfg->find_item(CFG_LED_INTENSITY)->setEnabled((led_mode == e_led_off) &&
+                (cfg->get_value(CFG_LED_POWER) != POWER_LED_FOLLOW));
         cfg->find_item(CFG_LED_FIXED_COLOR)->setEnabled(false);
         cfg->find_item(CFG_LED_FIXED_TINT)->setEnabled(false);
         break;
@@ -885,6 +911,15 @@ int BlingBoard :: hot_effectuate(ConfigItem *item)
     return 1;
 }
 
+// The setting does nothing on a machine without the light board.
+int BlingBoard :: hot_power_led(ConfigItem *item)
+{
+    if (!hasBlingBoard()) {
+        return 0;
+    }
+    return hot_effectuate(item);
+}
+
 void BlingBoard :: setup_config_menu(void)
 {
     ConfigGroup *grp = ConfigGroupCollection :: getGroup(GROUP_NAME_LEDS, SORT_ORDER_CFG_LEDS);
@@ -895,5 +930,6 @@ void BlingBoard :: setup_config_menu(void)
     grp->append(cfg->find_item(CFG_LED_INTENSITY)->set_item_altname("Brightness"));
     grp->append(cfg->find_item(CFG_LED_FIXED_COLOR)->set_item_altname("Color"));
     grp->append(cfg->find_item(CFG_LED_FIXED_TINT)->set_item_altname("Tint"));
+    grp->append(cfg->find_item(CFG_LED_POWER));
     grp->append(ConfigItem::separator());
 }
