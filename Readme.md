@@ -7,7 +7,7 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p22`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `22`.
+Current version: **`1.2.1s2p23`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -85,6 +85,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **"Save C64 Memory" saves the C64's RAM.** The file holds the 64 KB of RAM, also the RAM under the BASIC and KERNAL ROMs and under the I/O area, whether the menu is open on the C64 screen or used over the network. The official firmware reads through the bus instead: with the menu open on the C64 screen large parts of the file are `$FF` or `$00`, with the machine running the file holds the ROMs and the I/O registers, and after a pause over REST it holds an old screen. The fix is Christian Gleissner's, from Gideon's code (issue #978).
 - **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
+- **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
 
 ---
 
@@ -182,11 +183,13 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 1. Have the official firmware as a boot menu entry: in MultiCore press F3 (File Browser), select the official `update_1.2.1.ue2` and press **A**.
 2. Download `Prkl_<version>.txp` from the [Releases page](https://github.com/jusii/prkl_ultimate/releases).
 3. Put an SD card in the slot. In the File Browser select the `.txp` and press **P**. MultiCore copies it to `/SD/patches/` and names the entries that offer it.
-4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. The menu has three rows on MultiCore 0.3.3: "Start with its settings", `prkl <version> [Patch]` and "Start with default settings". Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it the entry's auto config. With the auto config set, RETURN on the row of the entry starts prkl too, and so does switching the power on when the 1.2.1 entry is the auto entry (F5, **A**) and MultiCore's boot behaviour is "Auto". Without an auto config, RETURN on the row starts the plain firmware. MultiCore 0.3.0 was different: it started the auto entry after a countdown, and RETURN on the row always started the plain firmware.
+4. In the boot menu (F1), go to the row of the 1.2.1 entry and press RIGHT. The menu has three rows on MultiCore 0.3.3: "Start with its settings", `prkl <version> [Patch]` and "Start with default settings". Pick `prkl <version>` and press RETURN to start it once, or press **A** to make it the entry's auto config. With the auto config set, RETURN on the row of the entry starts prkl too, and so does switching the power on when the 1.2.1 entry is the auto entry (set with **A** in MultiCore's Edit menu, which is on F5 in 0.3.3 and on F7 in 0.3.6) and MultiCore's boot behaviour is "Auto". Without an auto config, RETURN on the row starts the plain firmware. MultiCore 0.3.0 was different: it started the auto entry after a countdown, and RETURN on the row always started the plain firmware.
 5. For a new prkl version, do the same with the new file.
 6. To remove prkl, delete the file from `/SD/patches/` (File Browser, DEL twice).
 
 Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
+
+On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6.
 
 MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
@@ -194,7 +197,7 @@ The `.txp` brings no web page. The machine keeps serving the page that is in its
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0 and 0.3.3, and both stopped as described.
+The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3 and 0.3.6, and both stopped as described.
 
 - **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.

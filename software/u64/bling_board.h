@@ -25,6 +25,11 @@
 
 #define CFG_LED_PATTERN       0x0B
 #define CFG_LED_AUTOSID       0x0C
+#define CFG_LED_POWER         0x0D
+
+#define POWER_LED_FOLLOW      0
+#define POWER_LED_GREEN       1
+#define POWER_LED_RED         2
 
 #define LED_MAP       0xFC
 #define LED_STARTADDR 0xFD
@@ -47,6 +52,11 @@ class BlingBoard : public ConfigurableObject
     volatile led_mode_t mode;
     volatile uint8_t intensity, sidsel, pattern, autosid;
     volatile uint8_t hue, tint, offset, soft_start;
+    volatile uint8_t power;
+    // LED 70 in the shifting patterns: the ring position it reads while held,
+    // and the map entry the pattern itself gave it
+    volatile uint8_t power_pos, led70_entry;
+    volatile bool power_mapped;
     volatile int speed;
 
     int model;
@@ -56,6 +66,7 @@ class BlingBoard : public ConfigurableObject
     static void task(void *);
     void run(void);
     static int hot_effectuate(ConfigItem *item);
+    static int hot_power_led(ConfigItem *item);
     void setup_config_menu(void);
     void play_boot_pattern(void);
     void boot_pattern_starlight(void);
@@ -72,6 +83,8 @@ class BlingBoard : public ConfigurableObject
     void ClearColors(void);
     void ShiftInColor(RGB &color);
     void ConfigurePattern(void);
+    void MapPowerLed(uint8_t pos);
+    void HoldPowerLed(bool scaled);
 public:
     BlingBoard();
     void effectuate_settings(void);

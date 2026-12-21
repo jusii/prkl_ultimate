@@ -38,6 +38,7 @@ extern const char *color_tints[];
 
 static const char *modes[] = {"Off", "Fixed Color", "SID Music", "Rainbow", "Rainbow Sparkle", "Default", "Programmatic" };
 static const char *patterns[] = { "Single Color", "Left to Right", "Right to Left", "Outward", "Circular"  };
+static const char *power_leds[] = { "Follow lighting", "Green", "Red" };
 static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiSID1-D",
                                 "UltiSID2-A", "UltiSID2-B", "UltiSID2-C", "UltiSID2-D" };
 
@@ -51,6 +52,7 @@ static struct t_cfg_definition cfg_definition[] = {
     { CFG_LED_INTENSITY,        CFG_TYPE_VALUE, "Strip Intensity",              "%d", NULL,         0, 31,  6  },
     { CFG_LED_FIXED_COLOR,      CFG_TYPE_ENUM,  "Fixed Color",                  "%s", fixed_colors, 0, 24, 15  },
     { CFG_LED_FIXED_TINT,       CFG_TYPE_ENUM,  "Color tint",                   "%s", color_tints,  0,  3,  0  },
+    { CFG_LED_POWER,            CFG_TYPE_ENUM,  "Power LED",                    "%s", power_leds,   0,  2,  0  },
     { CFG_TYPE_END,             CFG_TYPE_END,    "", "", NULL, 0, 0, 0 }
 };
 
@@ -132,6 +134,18 @@ static inline RGB apply_intensity(RGB c, uint8_t t)
     return o;
 }
 
+// LED 70 is the power LED. "Follow lighting" keeps the green it always had.
+static inline RGB power_led_color(uint8_t power)
+{
+    RGB c;
+    if (power == POWER_LED_RED) {
+        c.r = 0xFF; c.g = 0; c.b = 0;
+    } else {
+        c.r = 0; c.g = 0xFF; c.b = 0;
+    }
+    return c;
+}
+
 // After tint/brightness:
 static inline void apply_gamma_inplace(RGB *c)
 {
@@ -146,6 +160,7 @@ static inline void apply_gamma_inplace(RGB *c)
 #define LEDSTRIP_INTENSITY (LEDSTRIP_DATA[LED_INTENSITY])
 #define LEDSTRIP_MAP_ENABLE (LEDSTRIP_DATA[LED_MAP])
 #define NUM_BLINGLEDS 71
+#define RING_BYTES (3*NUM_BLINGLEDS) // ShiftInColor() cycles through this many data bytes
 
 #define BBKEY_SHIFT_LOCK  0x41
 #define SHIFTLOCK_RED    LEDSTRIP_DATA[0xFA]
@@ -166,9 +181,14 @@ BlingBoard :: BlingBoard()
     cfg->set_change_hook(CFG_LED_FIXED_COLOR, BlingBoard :: hot_effectuate);
     cfg->set_change_hook(CFG_LED_FIXED_TINT,  BlingBoard :: hot_effectuate);
     cfg->set_change_hook(CFG_LED_SIDSELECT,   BlingBoard :: hot_effectuate);
+    cfg->set_change_hook(CFG_LED_POWER,       BlingBoard :: hot_power_led);
     cfg->hide();
 
     offset = 0;
+    power = POWER_LED_FOLLOW;
+    power_pos = 0;
+    led70_entry = 3;
+    power_mapped = false;
     xTaskCreate( BlingBoard :: task, "Bling Controller", configMINIMAL_STACK_SIZE, this, PRIO_REALTIME, NULL );
 }
 
@@ -199,6 +219,7 @@ void BlingBoard :: MapDirect(void)
         LEDSTRIP_DATA[i] = (uint8_t)i;
     }
     LEDSTRIP_MAP_ENABLE = 0;
+    led70_entry = 70*3;
 }
 
 void BlingBoard :: MapSingleColor(void)
@@ -216,6 +237,7 @@ void BlingBoard :: MapSingleColor(void)
     LEDSTRIP_DATA[j++] = 5;
 
     LEDSTRIP_MAP_ENABLE = 0;
+    led70_entry = 3;
 }
 
 void BlingBoard :: MapLeftToRight(void)
@@ -325,6 +347,7 @@ void BlingBoard :: MapFromCenter(void)
         }
     }
     LEDSTRIP_MAP_ENABLE = 0;
+    led70_entry = 3*8;
 }
 
 void BlingBoard :: MapCircular1(void)
@@ -384,6 +407,7 @@ void BlingBoard :: MapCircular2(void)
         LEDSTRIP_DATA[3*mapping2[i]+2] = pos++;
     }
     LEDSTRIP_MAP_ENABLE = 0;
+    led70_entry = 70*3;
 }
 
 void BlingBoard :: ShiftInColor(RGB &fixed)
@@ -409,6 +433,7 @@ void BlingBoard :: play_boot_pattern(void)
     tint      = cfg->get_value(CFG_LED_FIXED_TINT);
     sidsel    = cfg->get_value(CFG_LED_SIDSELECT);
     autosid   = cfg->get_value(CFG_LED_AUTOSID);
+    power     = cfg->get_value(CFG_LED_POWER);
 
     ClearColors();
 
@@ -623,11 +648,13 @@ void BlingBoard :: run(void)
             LEDSTRIP_DATA[1] = 0;
             LEDSTRIP_DATA[2] = 0;
 
-            LEDSTRIP_DATA[3] = 0xff;
-            LEDSTRIP_DATA[4] = 0;
-            LEDSTRIP_DATA[5] = 0;
+            fixed = power_led_color(power);
+            LEDSTRIP_DATA[3] = fixed.g;
+            LEDSTRIP_DATA[4] = fixed.r;
+            LEDSTRIP_DATA[5] = fixed.b;
 
-            LEDSTRIP_INTENSITY = 0;
+            // keys dark; a chosen power LED colour stays lit
+            LEDSTRIP_INTENSITY = (power == POWER_LED_FOLLOW) ? 0 : intensity << 2;
             LEDSTRIP_FROM = 0x00;
             LEDSTRIP_START = 0;
             if (autosid && (v_total > 0)) {
@@ -650,9 +677,10 @@ void BlingBoard :: run(void)
             LEDSTRIP_DATA[1] = fixed.r;
             LEDSTRIP_DATA[2] = fixed.b;
 
-            LEDSTRIP_DATA[3] = 0xff;
-            LEDSTRIP_DATA[4] = 0;
-            LEDSTRIP_DATA[5] = 0;
+            fixed = power_led_color(power);
+            LEDSTRIP_DATA[3] = fixed.g;
+            LEDSTRIP_DATA[4] = fixed.r;
+            LEDSTRIP_DATA[5] = fixed.b;
 
             LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_FROM = 0x00;
@@ -671,6 +699,7 @@ void BlingBoard :: run(void)
             // etc
             fixed = { v1, v2, v3 };
             ShiftInColor(fixed);
+            HoldPowerLed(false);
             LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_START = 0;
 
@@ -698,6 +727,7 @@ void BlingBoard :: run(void)
             }
             fixed = tint_with_white(fixed, tint_factors[tint]);
             ShiftInColor(fixed);
+            HoldPowerLed(false);
             LEDSTRIP_INTENSITY = intensity << 2;
             LEDSTRIP_START = 0;
             if (autosid && (v_total > 0)) {
@@ -746,6 +776,7 @@ void BlingBoard :: run(void)
                 LEDSTRIP_DATA[rnd*3+2] = 0xFF;
 
             }
+            HoldPowerLed(true); // intensity is in the data in this mode
             LEDSTRIP_START = 0;
             if (autosid && (v_total > 0)) {
                 sid_timeout = SID_TIMEOUT_VALUE;
@@ -765,6 +796,10 @@ void BlingBoard :: run(void)
 
 void BlingBoard :: ConfigurePattern(void)
 {
+    // Ring position for a held power LED. The patterns other than the smooth circle read
+    // positions 0 to 50 only, so 204 to 212 are free; the smooth circle reads all of them
+    // and gives 210 to LED 70 itself.
+    uint8_t power_at = 207;
     switch(pattern) {
         case 0: // default = single color
             MapSingleColor();
@@ -785,6 +820,7 @@ void BlingBoard :: ConfigurePattern(void)
             } else {
                 MapCircular2();
                 speed = 5;
+                power_at = 210;
             }
             break;
         case 4: // from center outward
@@ -794,9 +830,53 @@ void BlingBoard :: ConfigurePattern(void)
         default:
             MapDirect();
             speed = 5;
+            power_at = 210;
             break;
     }
+    if (power != POWER_LED_FOLLOW) {
+        MapPowerLed(power_at);
+    } else if (power_mapped) {
+        MapPowerLed(led70_entry); // the entry the pattern left, as without the setting
+        power_mapped = false;
+    }
     LEDSTRIP_MAP_ENABLE = 2;
+}
+
+void BlingBoard :: MapPowerLed(uint8_t pos)
+{
+    LEDSTRIP_MAP_ENABLE = 1;
+    LEDSTRIP_DATA[70*3+0] = pos+0;
+    LEDSTRIP_DATA[70*3+1] = pos+1;
+    LEDSTRIP_DATA[70*3+2] = pos+2;
+    LEDSTRIP_MAP_ENABLE = 0;
+    power_pos = pos;
+    power_mapped = true;
+}
+
+// Call after ShiftInColor(). Every map entry is read relative to the ring start, so the
+// colour is written again at LED 70's position on each step. At 207 the position the
+// next step moves it to (204) is written too, so the LED never reads a pattern colour.
+// At 210 (smooth circle) the next step overwrites that byte before it is written again.
+void BlingBoard :: HoldPowerLed(bool scaled)
+{
+    if (!power_mapped || (power == POWER_LED_FOLLOW)) {
+        return;
+    }
+    RGB c = power_led_color(power);
+    if (scaled) {
+        c = apply_intensity(c, intensity);
+    }
+    int from = (offset == 3*70) ? 0 : offset + 3; // the start ShiftInColor() just set
+    int slot = (from + power_pos) % RING_BYTES;
+    LEDSTRIP_DATA[slot+0] = c.g;
+    LEDSTRIP_DATA[slot+1] = c.r;
+    LEDSTRIP_DATA[slot+2] = c.b;
+    if (power_pos == 207) {
+        slot = (from + power_pos - 3) % RING_BYTES;
+        LEDSTRIP_DATA[slot+0] = c.g;
+        LEDSTRIP_DATA[slot+1] = c.r;
+        LEDSTRIP_DATA[slot+2] = c.b;
+    }
 }
 
 void BlingBoard :: effectuate_settings(void)
@@ -808,6 +888,7 @@ void BlingBoard :: effectuate_settings(void)
     tint      = cfg->get_value(CFG_LED_FIXED_TINT);
     sidsel    = cfg->get_value(CFG_LED_SIDSELECT);
     autosid   = cfg->get_value(CFG_LED_AUTOSID);
+    power     = cfg->get_value(CFG_LED_POWER);
 
     if(mode == e_led_default) {
         if(model == 1) { // starlight
@@ -837,11 +918,16 @@ void BlingBoard :: effectuate_settings(void)
 
 void BlingBoard :: update_menu()
 {
-    switch(cfg->get_value(CFG_LED_MODE)) {
+    int led_mode = cfg->get_value(CFG_LED_MODE);
+    cfg->find_item(CFG_LED_POWER)->setEnabled(led_mode != e_led_programmatic);
+
+    switch(led_mode) {
     case e_led_off:
     case e_led_programmatic:
         cfg->find_item(CFG_LED_PATTERN)->setEnabled(false);
-        cfg->find_item(CFG_LED_INTENSITY)->setEnabled(false);
+        // in Off, the brightness still sets a chosen power LED colour
+        cfg->find_item(CFG_LED_INTENSITY)->setEnabled((led_mode == e_led_off) &&
+                (cfg->get_value(CFG_LED_POWER) != POWER_LED_FOLLOW));
         cfg->find_item(CFG_LED_FIXED_COLOR)->setEnabled(false);
         cfg->find_item(CFG_LED_FIXED_TINT)->setEnabled(false);
         break;
@@ -885,6 +971,15 @@ int BlingBoard :: hot_effectuate(ConfigItem *item)
     return 1;
 }
 
+// The setting does nothing on a machine without the light board.
+int BlingBoard :: hot_power_led(ConfigItem *item)
+{
+    if (!hasBlingBoard()) {
+        return 0;
+    }
+    return hot_effectuate(item);
+}
+
 void BlingBoard :: setup_config_menu(void)
 {
     ConfigGroup *grp = ConfigGroupCollection :: getGroup(GROUP_NAME_LEDS, SORT_ORDER_CFG_LEDS);
@@ -895,5 +990,6 @@ void BlingBoard :: setup_config_menu(void)
     grp->append(cfg->find_item(CFG_LED_INTENSITY)->set_item_altname("Brightness"));
     grp->append(cfg->find_item(CFG_LED_FIXED_COLOR)->set_item_altname("Color"));
     grp->append(cfg->find_item(CFG_LED_FIXED_TINT)->set_item_altname("Tint"));
+    grp->append(cfg->find_item(CFG_LED_POWER));
     grp->append(ConfigItem::separator());
 }
