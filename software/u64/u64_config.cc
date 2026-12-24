@@ -914,6 +914,7 @@ void U64Config :: U64SidAddressing :: effectuate_settings()
     C64_EMUSID2_MASK = C64_EMUSID2_MASK_BAK = mask[3];
 
     C64_STEREO_ADDRSEL = C64_STEREO_ADDRSEL_BAK = cfg->get_value(CFG_STEREO_DIFF);
+    C64_PADDLE_EN = cfg->get_value(CFG_PADDLE_EN);
     C64_EMUSID_SPLIT =  C64_EMUSID_SPLIT_BAK = cfg->get_value(CFG_EMUSID_SPLIT);
 
     printf("Resulting address map: Slot1: %02X/%02X (%s) Slot2: %02X/%02X (%s) SlotSplit: %02X.  Emu1: %02X/%02X  Emu2: %02X/%02X  Emu Split: %02X\n",
@@ -1109,7 +1110,8 @@ void U64Config :: effectuate_settings()
     if(!cfg)
         return;
 
-    C64_PADDLE_EN    = cfg->get_value(CFG_PADDLE_EN);
+    // C64_PADDLE_EN: written by U64SidAddressing, whose store holds "Paddle Override"
+    // (this store has no such item: get_value returned -1, so the override was always on)
     C64_PADDLE_SWAP  = cfg->get_value(CFG_JOYSWAP) & 1;
 #if U64 == 2
     // Values 2 and up select the WASD modes; only bit 0 is the port swap.
