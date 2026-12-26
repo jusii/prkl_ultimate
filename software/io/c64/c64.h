@@ -69,6 +69,9 @@
 #define C64_PHI2_EDGE_RECOVER   *((volatile uint8_t *)(C64_CARTREGS_BASE + 0xC))
 #define C64_SERVE_CONTROL       *((volatile uint8_t *)(C64_CARTREGS_BASE + 0xD))
 #define C64_SAMPLER_ENABLE      *((volatile uint8_t *)(C64_CARTREGS_BASE + 0xE))
+#define C64_CART_FEATURES       *((volatile uint8_t *)(C64_CARTREGS_BASE + 0xF)) // read only; 0 on older images
+
+#define CART_FEATURE_MDPLUS     0x01 // the cartridge logic has the Magic Desk Plus mapper
 
 #define C64_MODE_ULTIMAX   0x02
 #define C64_MODE_RESET     0x04
@@ -146,6 +149,7 @@
 
 #define CART_TYPE_PAGEFOX     0x10
 #define CART_TYPE_EASY_FLASH  0x11 // ?
+#define CART_TYPE_MDPLUS      0x12 // Magic Desk Plus. Variant 0: 8K EEPROM, 1: 32K
 
 #define CART_TYPE_FINAL12     0x18
 #define CART_TYPE_FC3         0x19 // 0: 64K, 1: 256K
@@ -323,18 +327,6 @@ class C64 : public GenericHost, ConfigurableObject
     // un-stops the CPU instead of clearing C64_MODE, so a debug launch NMI raised
     // while the CPU was stopped survives the un-stop and is taken by the 6510.
     bool nmi_on_resume;
-    // 6510 port as the running program had it, read by an NMI stub before
-    // the freeze halts the CPU. The FPGA 6510 does not write its port
-    // through to RAM, so a DMA read of $0001 cannot supply this.
-    bool cpu_port_captured;
-    uint8_t captured_cpu_port;
-    uint8_t captured_cpu_ddr;
-    // Set once the host has proved it does not deliver the cartridge NMI, after
-    // enough consecutive misses that a single interrupt-masked program cannot
-    // account for them.
-    bool cpu_port_capture_unavailable;
-    uint8_t cpu_port_capture_failures;
-    static const uint8_t CPU_PORT_CAPTURE_MAX_FAILURES = 3;
     void determine_d012(void);
     void goUltimax(void);
     void backup_io(void);
@@ -391,19 +383,6 @@ public:
     	this->client = client;
     	freeze();
     	unlock_ownership();
-    }
-    // Runs a short stub on the live 6510 through the NMI vector to read
-    // $00/$01, then restores everything it touched. Returns false when the
-    // stub did not run, which is the case on a host that does not deliver
-    // the cartridge NMI.
-    bool capture_cpu_port_via_nmi(void);
-    // Drop the sample when the program is about to run: it can rewrite $01.
-    void invalidate_captured_cpu_port(void) { cpu_port_captured = false; }
-    bool get_captured_cpu_port(uint8_t *port, uint8_t *ddr) const {
-        if (!cpu_port_captured) return false;
-        if (port) *port = captured_cpu_port;
-        if (ddr) *ddr = captured_cpu_ddr;
-        return true;
     }
     void release_ownership(void) {
     	lock_ownership();
@@ -546,6 +525,17 @@ public:
     static uint8_t *get_cartridge_ram_addr(void) {
         extern uint8_t __cart_ram_start[64*1024];
         return __cart_ram_start;
+    }
+
+    // The 256K right above the cartridge RAM, where the FPGA maps the window
+    // of a Magic Desk Plus onto its EEPROM and SRAM (all_carts_v5.vhd).
+    static uint8_t *get_cartridge_store_addr(void) {
+        extern uint8_t __cart_ram_limit[256*1024];
+        return __cart_ram_limit;
+    }
+
+    static bool has_magic_desk_plus(void) {
+        return (C64_CART_FEATURES & CART_FEATURE_MDPLUS) != 0;
     }
 
     static void get_eeprom_data(uint8_t *buffer);

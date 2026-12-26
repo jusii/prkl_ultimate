@@ -294,6 +294,7 @@ e2e:
   cfg-unknown-items                 .      .      x      x      x
   cfg-whitespace                    .      .      x      x      x
   comal80-cartridge                 .      .      x      x      x
+  cpu-port-ram-write                .      .      x      x      x
   create-disk-image                 .      x      x      x      x
   d81-track-bounds                  .      x      x      x      x
   deferred-machine-actions          .      .      x      x      x
@@ -328,6 +329,7 @@ e2e:
   machine-code-monitor-harness      .      .      x      x      x
   machine-code-monitor-matrix       .      .      .      x      x
   machine-code-monitor-regression      .      .      .      x      x
+  magicdesk-plus-cartridge          .      .      x      x      x
   memory-views                      .      .      x      x      x
   menu-freeze-dma                   .      .      x      x      x
   menu-reset-race                   .      .      x      x      x
@@ -368,6 +370,8 @@ e2e:
   uci-net-route-precondition        .      x      x      x      x
   uci-net-target                    .      .      .      x      x
   uci-targets                       .      .      x      x      x
+  uci-time-roundtrip                .      .      .      x      x
+  uci-usb-write                     .      .      .      x      x
   ui-backend-parse                  x      x      x      x      x
   ui-backend-smoke                  x      x      x      x      x
   ultimax-cartridge                 .      .      x      x      x
@@ -401,8 +405,8 @@ soak:
   usb-keyboard-repeat               .      .      .      x      x
 
                                ------ ------ ------ ------ ------
-  suites                           16     38     93    113    113
-  suite runs                       16     38     93    226    339
+  suites                           16     38     95    117    117
+  suite runs                       16     38     95    234    351
 
 Scenario and check counts, and durations, are not shown here:
 the registry does not know them. They depend on the machine and are
