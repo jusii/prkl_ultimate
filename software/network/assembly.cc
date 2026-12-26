@@ -159,7 +159,8 @@ JSON *Assembly :: receive_json(HTTPREQ_CALLBACK collect)
     if (!body) {
         return NULL;
     }
-    JSON *json = complete ? convert_buffer_to_json(body) : NULL;
+    // The reader leaves the escapes alone: search_text.h decodes them, and makes no control characters
+    JSON *json = complete ? convert_buffer_to_json(body, JSON_RAW_STRINGS) : NULL;
     search_decode_strings(json); // titles and names as text, not as they are escaped in JSON
     too_large = body->overflow; // over the size limit, or over the token limit
     delete body;

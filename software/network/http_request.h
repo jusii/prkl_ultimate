@@ -54,7 +54,7 @@ void collect_in_buffer_up_to(HTTPReqMessage *req, int limit);
 
 int   read_socket(int socket_fd, HTTPReqMessage& response);
 bool  get_response(int socket_fd, HTTPREQ_CALLBACK callback, HTTPReqMessage& response, SliceWait *wait = NULL);
-JSON *convert_buffer_to_json(t_BufferedBody *body);
+JSON *convert_buffer_to_json(t_BufferedBody *body, int flags = 0); // flags: JSON_VALID_ONLY and so on
 
 class HttpRequest
 {

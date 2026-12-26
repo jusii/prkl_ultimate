@@ -234,7 +234,7 @@ bool get_response(int socket_fd, HTTPREQ_CALLBACK callback, HTTPReqMessage& resp
     return response.protocol_state == eReq_Complete;
 }
 
-JSON *convert_buffer_to_json(t_BufferedBody *body)
+JSON *convert_buffer_to_json(t_BufferedBody *body, int flags)
 {
     if (body->overflow || !body->buffer) {
         return NULL; // half an answer is no answer
@@ -243,7 +243,7 @@ JSON *convert_buffer_to_json(t_BufferedBody *body)
     JSON *json = NULL;
     // A search answer can fill the 16 KB body buffer with short tokens (a home
     // server sends every match at once), which is well over 1000 of them.
-    int j = convert_text_to_json_objects((char *)body->buffer, body->size, 6000, &json);
+    int j = convert_text_to_json_objects((char *)body->buffer, body->size, 6000, &json, flags);
     if (j < 0) {
         if (j == JSON_TOO_MANY_VALUES) {
             body->overflow = true; // more tokens than there is room for: too large, not broken

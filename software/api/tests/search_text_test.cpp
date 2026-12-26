@@ -26,7 +26,7 @@ std::string name_read_from(const char *json_text, bool as_search)
     strcpy(buffer, json_text);
     JSON *json = NULL;
     std::string result = "(not read)";
-    if ((convert_text_to_json_objects(buffer, strlen(buffer), 32, &json) > 0) && json) {
+    if ((convert_text_to_json_objects(buffer, strlen(buffer), 32, &json, JSON_RAW_STRINGS) > 0) && json) {
         if (as_search) {
             search_decode_strings(json);
         }
@@ -102,13 +102,14 @@ TEST(SearchTextTest, TheSearchDecodesTheValuesOfAnAnswer)
     EXPECT_EQ(std::string("plain"), name_read_from("{ \"id\" : 7, \"name\" : \"plain\" }", true));
     EXPECT_EQ(std::string("a \"b\" c/d\\e"), name_read_from("{ \"name\" : \"a \\\"b\\\" c\\/d\\\\e\" }", true));
     EXPECT_EQ(std::string("one\\ntwo"), name_read_from("{ \"name\" : \"one\\ntwo\" }", true));
+    EXPECT_EQ(std::string("C:\\u0041"), name_read_from("{ \"name\" : \"C:\\\\u0041\" }", true)); // decoded once
 }
 
 TEST(SearchTextTest, StringsInListsAndInnerObjectsAreDecoded)
 {
     char text[] = "[ { \"name\" : \"A \\u0026 B\", \"files\" : [ { \"path\" : \"dir\\/x \\u0041.d64\" }, \"t\\u0041il\" ] } ]";
     JSON *json = NULL;
-    EXPECT_TRUE(convert_text_to_json_objects(text, strlen(text), 32, &json) > 0);
+    EXPECT_TRUE(convert_text_to_json_objects(text, strlen(text), 32, &json, JSON_RAW_STRINGS) > 0);
     search_decode_strings(json);
     JSON_Object *entry = (JSON_Object *)(*(JSON_List *)json)[0];
     EXPECT_EQ(std::string("A & B"), std::string(((JSON_String *)entry->get("name"))->get_string()));
@@ -125,11 +126,9 @@ TEST(SearchTextTest, TheNamesOfFieldsAreLeftAlone)
     EXPECT_EQ(std::string("(not read)"), name_read_from("{ \"n\\u0061me\" : \"x\" }", true));
 }
 
-TEST(SearchTextTest, TheSharedReaderDoesNotDecode)
+TEST(SearchTextTest, TheReaderDoesNotDecodeRawStrings)
 {
-    // REST and the device's own JSON files get strings as they stand in the text
+    // so that nothing is decoded twice
     EXPECT_EQ(std::string("Castles \\u0026 Dungeons"), name_read_from("{ \"name\" : \"Castles \\u0026 Dungeons\" }", false));
     EXPECT_EQ(std::string("a \\\"b\\\" c\\/d\\\\e"), name_read_from("{ \"name\" : \"a \\\"b\\\" c\\/d\\\\e\" }", false));
-    JSON_String quoted("a \"b\" c\\d");
-    EXPECT_EQ(std::string("\"a \"b\" c\\d\""), std::string(quoted.render())); // written as it is, too
 }

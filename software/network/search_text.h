@@ -3,9 +3,9 @@
 
 // The strings of a search service's answer, as text to show and to name files with.
 //
-// The JSON reader hands strings on as they stand in the answer, escapes and all. That
-// is what REST and the device's own JSON files rely on, so the escapes are decoded
-// here, for the answers of a search only.
+// The answer must be read with JSON_RAW_STRINGS, which hands strings on as they stand in
+// it, escapes and all. The JSON reader can decode them itself, but it makes a line break
+// of \n, and decoding twice would spoil a title with a backslash in it.
 
 #include "json.h"
 #include <string.h>
