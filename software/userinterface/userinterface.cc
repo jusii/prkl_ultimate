@@ -1297,7 +1297,8 @@ void UserInterface :: customize()
         return;
     }
 
-    convert_text_to_json_objects(jsonText, (size_t) jsonTextSize, 1024, &obj);
+    // A \u00XX in a title is one character of the screen, which unescape_unicode() makes
+    convert_text_to_json_objects(jsonText, (size_t) jsonTextSize, 1024, &obj, JSON_RAW_STRINGS);
     if (!obj) {
         free(jsonText);
         return ;
