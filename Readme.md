@@ -5,11 +5,11 @@ Unofficial firmware for the Commodore 64 Ultimate. Also known as the "Prkl Patch
 
 prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimate), which is a fork of Gideon Zweijtzer's [1541ultimate](https://github.com/GideonZ/1541ultimate). It is not made, tested or supported by Gideon, by the Spiffy crew, by the Assembly64 team or by the maker of the machine.
 
-This branch, `prkl-next`, is the next line of prkl: stable prkl with Gideon's Ultimate firmware **3.16** merged in (tag `v3.16`), 480 commits newer than the code the official firmware 1.2.1 is built on. It is still installed as a patch on top of official 1.2.1 and keeps that firmware's FPGA core and Wi-Fi module firmware. The stable line is the branch [`prkl-1.2.1`](https://github.com/jusii/prkl_ultimate/tree/prkl-1.2.1). The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
+This branch, `prkl-next`, is the next line of prkl: stable prkl with Gideon's Ultimate firmware **3.16** and his development after it merged in (`master` up to `f24ac1a2`, 26 December 2026), 587 commits newer than the code the official firmware 1.2.1 is built on. It is still installed as a patch on top of official 1.2.1 and keeps that firmware's FPGA core and Wi-Fi module firmware. The stable line is the branch [`prkl-1.2.1`](https://github.com/jusii/prkl_ultimate/tree/prkl-1.2.1). The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-This branch: **`1.2.1s2p23n3`**, prkl `1.2.1s2p23` on Gideon's firmware 3.16, a pre-release. The stable version is `1.2.1s2p23`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`, next build `3`.
+This branch: **`1.2.1s2p24n1`**, prkl `1.2.1s2p24` on that newer base, a pre-release. The stable version is `1.2.1s2p24`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `24`, next build `1`.
 
-What the new base brings, what works less well with the core and module of official 1.2.1, and how it was tested is in the [release notes](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p23n3). The rest of this Readme describes what prkl adds to the firmware, as on the stable branch.
+What the new base brings, what works less well with the core and module of official 1.2.1, and how it was tested is in the release notes on the [Releases page](https://github.com/jusii/prkl_ultimate/releases). The rest of this Readme describes what prkl adds to the firmware, as on the stable branch.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -46,7 +46,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **"PRKL ADDITIONS"** page in the main menu, and hotkey labels in the banner. The labels can be switched off: User Interface, "Prkl Banner Hotkeys".
 - A build switch for the product names. See [Branding](#branding).
 - **Interface Style**: the menus as the official firmware has them, or as Gideon's own firmware has them. See [Interface Style](#interface-style).
-- **Memory reads that keep off a working disk drive.** Reading the C64's memory over the network could silently damage a LOAD or SAVE. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
+- **Memory reads that keep off a working disk drive.** Reading the C64's memory over the network could silently damage a LOAD or SAVE. In this version a read no longer stops the C64 (Gideon's code), and prkl's `drive_idle=1` is kept. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - **Disk Image Default** (User Interface): which entry comes first in the menu of a D64, D71, D81 or G64 image. "Smart" is what the official firmware does: "Run Disk" first for the first image you open in a folder, "Mount Disk" first for the next ones in the same folder. "Run Disk" and "Mount Disk" put that entry first every time. It takes effect at once.
 
 ### New in the 1.2.1 line
@@ -87,12 +87,16 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **"Save C64 Memory" saves the C64's RAM.** The file holds the 64 KB of RAM, also the RAM under the BASIC and KERNAL ROMs and under the I/O area, whether the menu is open on the C64 screen or used over the network. The official firmware reads through the bus instead: with the menu open on the C64 screen large parts of the file are `$FF` or `$00`, with the machine running the file holds the ROMs and the I/O registers, and after a pause over REST it holds an old screen. The fix is Christian Gleissner's, from Gideon's code (issue #978).
 - **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
-- **A Telnet program's own messages are not taken for keys.** Programs such as PuTTY send a few bytes when they connect. The official firmware takes them for key presses: files get marked and put on the clipboard. prkl up to `1.2.1s2p23` could also reset the C64, because one of the bytes is C=+X. The fix is Jarkko Lehti's, from Gideon's code (#1221).
-- **Enter in a Telnet session does not swap the joystick ports.** Many Telnet programs send Enter as two characters, and the second one was read as C=+J. In the official firmware this happens when Enter confirms a menu entry; in prkl up to `1.2.1s2p23` it happened on most presses of Enter. The fix is Jarkko Lehti's (#1219).
-- **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In the official firmware and in prkl up to `1.2.1s2p23` it has no effect: the override is always on. With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
-- **A context menu that was open when the menu was closed is shown again.** With "Interface Type" set to "Freeze", the official firmware and prkl up to `1.2.1s2p23` bring the file browser back without it, but the keys still go to it, and RETURN runs an entry you cannot see. The fix is Jarkko Lehti's (#1248).
+- **A Telnet program's own messages are not taken for keys.** Programs such as PuTTY send a few bytes when they connect. The official firmware takes them for key presses: files get marked and put on the clipboard. prkl up to `1.2.1s2p23`, and the pre-release `1.2.1s2p23n3`, could also reset the C64, because one of the bytes is C=+X. The fix is Jarkko Lehti's, from Gideon's code (#1221).
+- **Enter in a Telnet session does not swap the joystick ports.** Many Telnet programs send Enter as two characters, and the second one was read as C=+J. In the official firmware this happens when Enter confirms a menu entry; in prkl up to `1.2.1s2p23` and in `1.2.1s2p23n3` it happened on most presses of Enter. The fix is Jarkko Lehti's (#1219).
+- **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In the official firmware, in prkl up to `1.2.1s2p23` and in `1.2.1s2p23n3` it has no effect: the override is always on. With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
+- **A context menu that was open when the menu was closed is shown again.** With "Interface Type" set to "Freeze", the official firmware, prkl up to `1.2.1s2p23` and `1.2.1s2p23n3` bring the file browser back without it, but the keys still go to it, and RETURN runs an entry you cannot see. The fix is Jarkko Lehti's (#1248).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
 - **"WiFi Enabled" in the Wi-Fi settings is kept over a power cut.** "Enable" and "Disable" in the menu change this setting. The official firmware has no such setting there, and Wi-Fi is on again after a power cut. The Wi-Fi module of official 1.2.1 (firmware 1.14) can ignore an "Enable" when Wi-Fi was switched off while it searched for networks. prkl notices this and switches Wi-Fi off and on once more, so Wi-Fi may come on about 3 seconds after the "Enable". Module firmware 1.22 and later does not need this.
+- **Reading the C64's memory over the network does not stop the C64.** `GET /v1/machine:readmem` reads byte by byte while the C64 runs, so large reads are slower. `mode=stop` asks for the old fast read. The code is JC-000's and Christian Gleissner's, from Gideon's firmware (#1252, #1254). See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
+- **New setting "Telnet Line Drawing"** (User Interface Settings): what a Telnet session sends for the lines of boxes. "VT100" is the default and is what the official firmware sends. If your Telnet program shows letters instead of lines, try "UTF-8", "ASCII" or "CP437 (Win telnet)". It is Jarkko Lehti's (#1240).
+- **New setting "IDE64 Mode"** (SoftIEC Drive Settings), "Disabled" by default. With "Enabled" an IDE64 cartridge can use its own fast loader with the SoftIEC drive. For everybody, the SoftIEC drive now also answers the short signal an IDE64 sends; before, all drives on the bus could answer "DEVICE NOT PRESENT". Both are Jarkko Lehti's (#1228). They were not tried with a real IDE64 here; LOAD and SAVE with the normal KERNAL and with JiffyDOS were.
+- **The machine code monitor shows the bank the running program uses.** On the test machine, prkl `1.2.1s2p24` and `1.2.1s2p23n3` always showed bank 7. To find the bank the monitor stops the C64 for a moment, changes a byte in memory and puts it back. Bank 0 is shown as 4, which maps the same memory. The fix is Christian Gleissner's (#1210).
 
 ---
 
@@ -200,7 +204,7 @@ On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN i
 
 MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
-The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page left in flash still reads the screen without asking for idle drives, so keep its Screen view closed during disk transfers.
+The `.txp` brings no web page. The machine keeps serving the page that is in its flash, and only the FlashPatch writes prkl's page there. An older prkl page (before `1.2.1s2p21`) left in flash reads the screen four times a second and does not ask for idle drives. With this version's memory reads that should no longer harm a disk transfer, but it was not tried.
 
 ### Do not run the FlashPatch on a MultiCore machine
 
@@ -233,7 +237,7 @@ or copy `html/special.js`, `html/cbm_prg_studio.js` and `html/index.html` to `/F
 Notes:
 
 - The C64 Screen page shows text screens only. Bitmap graphics, sprites and custom character sets are not drawn. While the Ultimate menu is open the page shows the menu, read from the menu itself (`GET /v1/machine:menu_screen`); that read does not stop the C64. The menu is drawn on the C64's default blue, not its own background.
-- Reading the screen stops the C64 many times for a very short moment. A program with tight timing can glitch while the page is on "Play".
+- Reading the screen does not stop the C64. The bytes of one picture are not all from the same moment, so a screen that changes quickly can look mixed.
 - On "Play" the page reads once a second, and not at all while its tab is hidden. While a disk drive works it holds the picture. See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - The video stream has its own packet format. A normal player cannot show it. [vlc-u64stream](https://github.com/jusii/vlc-u64stream) is a VLC plugin for it; the "Open in Player" buttons hand VLC a playlist.
 - The page loads its script libraries from the internet (jsDelivr), as the official page does.
@@ -242,26 +246,25 @@ Notes:
 
 ## Memory reads and the disk drives
 
-Reading the C64's memory over the network (`GET /v1/machine:readmem`) stops the C64 while the bytes are copied. The C64 Screen view of the web page reads this way, and so do other tools that show or watch the C64's memory.
+Reading the C64's memory over the network (`GET /v1/machine:readmem`) no longer stops the C64. The C64 Screen view of the web page reads this way, and so do other tools that show or watch the C64's memory.
 
-**What was wrong.** In the official firmware and in prkl up to `1.2.1s2p20`, such a read during a LOAD or SAVE on an emulated disk drive could damage the transfer. Mostly there was no error: the file on the disk was too short, or the program in memory was, behind a normal "READY.". With one C64 Screen view on "Play", 25 of 36 test transfers were damaged, all of them silently.
+**What was wrong.** In the official firmware and in prkl up to `1.2.1s2p20`, a read stopped the C64 while the bytes were copied. During a LOAD or SAVE on an emulated disk drive that could damage the transfer. Mostly there was no error: the file on the disk was too short, or the program in memory was, behind a normal "READY.". With one C64 Screen view on "Play", 25 of 36 test transfers were damaged, all of them silently. prkl `1.2.1s2p21` to `1.2.1s2p24` and `1.2.1s2p23n3` read in pieces of 16 bytes, which made it rare: 3 of 86.
 
-**What changed in `1.2.1s2p21`:**
+**How it works in this version:**
 
-- **Memory is read in small pieces.** A running C64 is stopped for 16 bytes at a time, with a pause between the pieces, and no longer for the whole copy. A read takes longer for it: 1000 bytes about 24 ms instead of 11, all 64 KB about 0.9 s instead of 0.2. A paused C64 is read in one piece, as before.
-- **The C64 Screen view reads once a second**, not four times, and not at all while its tab is hidden.
-- **The C64 Screen view holds its picture while a drive works.** It shows "Drive busy, picture held" and carries on by itself when the drive's motor stops. The motor runs on after a transfer, so the picture stays held a little longer: 3 to 4 seconds on a 1541, up to 11 seconds on a 1581, and about 22 seconds on a 1571, because that drive keeps its motor running that long.
-- **A new optional parameter, `drive_idle=1`**, for other tools: `GET /v1/machine:readmem?address=0400&length=1000&drive_idle=1`. The memory is then read only while no emulated drive has its motor on. If a motor is still on after 0.2 seconds, nothing is read and the answer is HTTP 423 with the error text "Drive busy". A tool that reads memory again and again should send it and try again later on a 423. Without the parameter the call answers as it always did.
-
-With the new C64 Screen view open on "Play", 164 test transfers on the 1541, the 1571 and the 1581 were all right.
+- **A running C64 is read byte by byte, without being stopped.** This is Gideon's code (#1252, #1254). It replaces prkl's 16-byte pieces. In 106 test transfers beside a tool that read without asking for idle drives, none was faulty; 20 of them were beside reads sent back to back, which made every SAVE fail before.
+- **Large reads are slower**: 1000 bytes take about 35 ms, 8 KB about 0.3 s and all 64 KB about 2.2 s. The web server answers nobody else during a read.
+- **`mode=stop`** stops the C64 for one fast copy, as the official firmware always does. It can damage a transfer that is running. `mode=live` is the default.
+- **`drive_idle=1`**, prkl's own parameter, is kept: `GET /v1/machine:readmem?address=0400&length=1000&drive_idle=1`. The memory is then read only while no emulated drive has its motor on. If a motor is still on after 0.2 seconds, nothing is read and the answer is HTTP 423 with the error text "Drive busy". It can be combined with `mode=stop`, and there it is needed most.
+- A paused C64 is read in one piece, as before.
+- **The C64 Screen view** reads once a second, not at all while its tab is hidden, and holds its picture while a drive works. It shows "Drive busy, picture held" and carries on by itself when the drive's motor stops. The motor runs on after a transfer, so the picture stays held a little longer: 3 to 4 seconds on a 1541, up to 11 seconds on a 1581, and about 22 seconds on a 1571, because that drive keeps its motor running that long.
 
 **What is left:**
 
-- **Tools that read without `drive_idle=1`** are much less likely to disturb a transfer than before. They are not unable to. With a reader that fetched the screen four times a second, 3 of 86 test transfers were not right, against 25 of 36 before. Reads sent back to back made every SAVE of the test fail, with a drive error.
-- **The virtual printer and real drives on the serial bus are not covered.** The firmware only looks at the motors of the two emulated drives.
+- The bytes of one read of a running C64 are not all from the same moment. Pause the machine first, or use `mode=stop`, if they have to fit together.
 - **Writing memory** (`writemem`) stops the C64 for the whole copy, as before.
-- **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. An older page reads four times a second and does not ask for idle drives, so only the first point above helps it. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
-- The bytes of one read of a running C64 are no longer all from the same moment.
+- **The virtual printer and real drives on the serial bus** were not tested beside a reader. `drive_idle` only looks at the motors of the two emulated drives.
+- **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
 
 All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A50T FPGA.
 
@@ -481,6 +484,7 @@ The source tree of the product firmware contained trademarks and logos. Spiffy r
 - **The Spiffy crew** (Nifty!, Snazzy) made the patch loaders, the hotkeys, the search list, the branding file and much more. prkl exists because their fork did.
 - **Everyone in [AUTHORS](AUTHORS.txt)** who contributed to the original project, and the authors of the fixes that reached prkl 1.1.0 as backports and are now part of the base: Christian Gleissner, Bart van Leeuwen, WilfredC64.
 - **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu that `1.2.1s2p24` takes from Gideon's repository.
+- **JC-000, Christian Gleissner, Jarkko Lehti, Enver Haase-Beer** and the others in the history wrote what this branch takes from Gideon's repository after the code of official 1.2.1.
 - **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
 Stay spiffy!

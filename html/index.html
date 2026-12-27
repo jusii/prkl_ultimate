@@ -1275,9 +1275,10 @@ $(document).ready(async function () {
             paintScreen([200, menu[1].subarray(0, 1000)], [200, menu[1].subarray(1000, 2000)], [0, null], fontMode !== 'c64');
             return;
         }
-        // drive_idle: a read stops the C64 for a moment, which can spoil a disk
-        // transfer. Asked this way the device answers 423 while a drive works,
-        // and the picture stays as it is until the drive has stopped.
+        // drive_idle: the device answers 423 while a drive works, and the
+        // picture stays as it is until the drive has stopped. Firmware that
+        // stops the C64 for a read (before 1.2.1s2p24n1) needs this, because
+        // a read could spoil a disk transfer there.
         const readUrl = "http://" + serverIP + "/v1/machine:readmem";
         let chars = await make_binary_get_request(readUrl, { address: '0400', length: 1000, drive_idle: 1 });
         let cols = [423, null], vic = [423, null];
@@ -1369,8 +1370,8 @@ $(document).ready(async function () {
             $('#screenpause').val('Pause');
             refreshScreen();
             if (screenInterval === null) {
-                // Once a second: every read stops the C64 for a moment, and
-                // frequent stops disturb a disk transfer that is running.
+                // Once a second: older firmware stops the C64 for every read,
+                // and frequent stops disturb a disk transfer that is running.
                 screenInterval = setInterval(refreshScreen, 1000);
             }
         } else {
