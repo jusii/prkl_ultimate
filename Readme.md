@@ -5,9 +5,11 @@ Unofficial firmware for the Commodore 64 Ultimate. Also known as the "Prkl Patch
 
 prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimate), which is a fork of Gideon Zweijtzer's [1541ultimate](https://github.com/GideonZ/1541ultimate). It is not made, tested or supported by Gideon, by the Spiffy crew, by the Assembly64 team or by the maker of the machine.
 
-This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
+This branch, `prkl-next`, is the next line of prkl: stable prkl with Gideon's Ultimate firmware **3.16** merged in (tag `v3.16`), 480 commits newer than the code the official firmware 1.2.1 is built on. It is still installed as a patch on top of official 1.2.1 and keeps that firmware's FPGA core and Wi-Fi module firmware. The stable line is the branch [`prkl-1.2.1`](https://github.com/jusii/prkl_ultimate/tree/prkl-1.2.1). The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-This branch: **`1.2.1s2p23n3`**, prkl `1.2.1s2p23` on Gideon's firmware 3.16, a pre-release. The stable version is `1.2.1s2p23`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`.
+This branch: **`1.2.1s2p23n3`**, prkl `1.2.1s2p23` on Gideon's firmware 3.16, a pre-release. The stable version is `1.2.1s2p23`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`, next build `3`.
+
+What the new base brings, what works less well with the core and module of official 1.2.1, and how it was tested is in the [release notes](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p23n3). The rest of this Readme describes what prkl adds to the firmware, as on the stable branch.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
