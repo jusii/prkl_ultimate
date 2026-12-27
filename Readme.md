@@ -87,6 +87,10 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **"Save C64 Memory" saves the C64's RAM.** The file holds the 64 KB of RAM, also the RAM under the BASIC and KERNAL ROMs and under the I/O area, whether the menu is open on the C64 screen or used over the network. The official firmware reads through the bus instead: with the menu open on the C64 screen large parts of the file are `$FF` or `$00`, with the machine running the file holds the ROMs and the I/O registers, and after a pause over REST it holds an old screen. The fix is Christian Gleissner's, from Gideon's code (issue #978).
 - **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
+- **A Telnet program's own messages are not taken for keys.** Programs such as PuTTY send a few bytes when they connect. The official firmware takes them for key presses: files get marked and put on the clipboard. prkl up to `1.2.1s2p23` could also reset the C64, because one of the bytes is C=+X. The fix is Jarkko Lehti's, from Gideon's code (#1221).
+- **Enter in a Telnet session does not swap the joystick ports.** Many Telnet programs send Enter as two characters, and the second one was read as C=+J. In the official firmware this happens when Enter confirms a menu entry; in prkl up to `1.2.1s2p23` it happened on most presses of Enter. The fix is Jarkko Lehti's (#1219).
+- **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In the official firmware and in prkl up to `1.2.1s2p23` it has no effect: the override is always on. With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
+- **A context menu that was open when the menu was closed is shown again.** With "Interface Type" set to "Freeze", the official firmware and prkl up to `1.2.1s2p23` bring the file browser back without it, but the keys still go to it, and RETURN runs an entry you cannot see. The fix is Jarkko Lehti's (#1248).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
 - **"WiFi Enabled" in the Wi-Fi settings is kept over a power cut.** "Enable" and "Disable" in the menu change this setting. The official firmware has no such setting there, and Wi-Fi is on again after a power cut. The Wi-Fi module of official 1.2.1 (firmware 1.14) can ignore an "Enable" when Wi-Fi was switched off while it searched for networks. prkl notices this and switches Wi-Fi off and on once more, so Wi-Fi may come on about 3 seconds after the "Enable". Module firmware 1.22 and later does not need this.
 
@@ -192,7 +196,7 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 
 Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
 
-On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6.
+On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6. On MultiCore 0.3.10 with prkl 1.2.1s2p24 the same steps were walked; it asks "Start full firmware?" after RETURN, and a second RETURN starts prkl.
 
 MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
@@ -200,7 +204,7 @@ The `.txp` brings no web page. The machine keeps serving the page that is in its
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3 and 0.3.6, and both stopped as described.
+The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3, 0.3.6 and 0.3.10, and both stopped as described.
 
 - **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.
@@ -476,6 +480,7 @@ The source tree of the product firmware contained trademarks and logos. Spiffy r
 - **Gideon Zweijtzer** wrote the Ultimate firmware and has maintained it for many years. Nearly all of what runs on your machine is his work.
 - **The Spiffy crew** (Nifty!, Snazzy) made the patch loaders, the hotkeys, the search list, the branding file and much more. prkl exists because their fork did.
 - **Everyone in [AUTHORS](AUTHORS.txt)** who contributed to the original project, and the authors of the fixes that reached prkl 1.1.0 as backports and are now part of the base: Christian Gleissner, Bart van Leeuwen, WilfredC64.
+- **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu that `1.2.1s2p24` takes from Gideon's repository.
 - **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
 Stay spiffy!
