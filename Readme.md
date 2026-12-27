@@ -9,6 +9,8 @@ This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1*
 
 Current version: **`1.2.1s2p23`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`.
 
+**A pre-release on a newer base:** [`1.2.1s2p23n3`](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p23n3) is this version with Gideon's Ultimate firmware 3.16 merged in (branch [`prkl-next`](https://github.com/jusii/prkl_ultimate/tree/prkl-next)). It stands beside the stable version and does not replace it: it is for people who want the newer base now and can live with a rough edge. Its release notes say what changes.
+
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
 > The **SoftPatch is safe to try** on any machine. It runs from RAM, writes nothing, and a power cycle brings back what was there. Its checks stop it before it starts anything if the machine does not match. The FlashPatch on an untested machine is at your own risk.
