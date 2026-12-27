@@ -46,6 +46,9 @@ struct World {
     const char *password;  // what the user types in the password box
     int popup_answer;      // BUTTON_YES or BUTTON_NO, to "WiFi is disabled. Enable it?"
     TickType_t popup_ticks; // how long the user takes to answer it
+    uint16_t module_minor; // the module's version, 1.x (0: not told)
+    bool module_acts;      // the module follows a radio off and on with its events (wifi_task_stubs.cpp)
+    int offs_in_a_search;  // so many radio offs come during its search, and it forgets that it is Disabled
     void (*during_disable)(void); // done by another task while the next radio off waits for its answer
     void (*after_read)(void);     // done by another task right after the WiFi task next reads "WiFi Enabled"
 };

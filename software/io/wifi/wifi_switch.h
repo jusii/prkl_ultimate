@@ -55,6 +55,24 @@
 // From then on, how often it is asked for again
 #define WIFI_SWITCH_SLOW_MS 60000
 
+// The control module of the Elite II and C64 Ultimate before 1.22 forgets that it is Disabled
+// when the radio off comes during its search for networks. Its radio is off then, and it
+// refuses the next radio on; its answer does not say so. So with such a module the state is
+// looked at again this long after a radio on: still Disabled, the radio is asked off and on
+// again, which the module takes once it does not search. This, wifi_switch_loses_off(),
+// restarting and WiFi :: loses_off can go when no module before 1.22 is to be supported.
+#define WIFI_SWITCH_START_MS 2000
+
+// Whether the module found is one of those. 0.0: it did not tell its version.
+static inline bool wifi_switch_loses_off(uint16_t major, uint16_t minor)
+{
+#if U64 == 2
+    return (major == 1) && (minor > 0) && (minor < 22);
+#else
+    return false;
+#endif
+}
+
 // Internal event of the WiFi application: it wakes the WiFi task to apply "WiFi Enabled" as
 // it is stored now (WiFi :: radio_setting_due says that a change waits). It has no value:
 // the task reads the setting when it applies it, so the last change wins.
@@ -89,6 +107,7 @@ typedef struct {
     bool awaiting_off; // the radio off was asked for, and EVENT_DISABLED is not seen yet
     bool retry_on;     // the radio on failed, and is asked for again at the deadline
     uint32_t deadline; // when the wait for EVENT_DISABLED (or for the next radio on) ends, in the caller's time unit
+    bool restarting;   // a radio off went out only to be followed by a radio on (WIFI_SWITCH_START_MS)
     uint8_t asks;      // the waits for it so far, this one included
 } wifi_switch_t;
 
@@ -109,6 +128,7 @@ static inline void wifi_switch_asked_off(wifi_switch_t *sw, uint32_t now, uint32
 {
     sw->awaiting_off = true;
     sw->retry_on = false;
+    sw->restarting = false;
     sw->deadline = now + limit;
     sw->asks = 1;
 }

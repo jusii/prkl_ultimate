@@ -96,7 +96,7 @@ void check_failed(const char *what, const char *file, int line)
 
 // The queue of the task: the script, and what the task queues itself
 #define ACT 0x7777 // marks an action of the user in the queue (its bufnr)
-static command_buf_t queue[16];
+static command_buf_t queue[600];
 static int queue_n, queue_i;
 static command_buf_t pool[8];
 static int pool_i;
@@ -107,7 +107,7 @@ static TickType_t quiet;
 TickType_t timed_waits[8];
 int timed_waits_n;
 TickType_t message_at;
-static TickType_t queue_delay[16];
+static TickType_t queue_delay[600];
 int requests;
 command_buf_t request;
 int string_box_result = 1;
@@ -300,12 +300,28 @@ int Esp32 :: DetectModule(void *buffer, int len) { note('D'); strcpy((char *)buf
 void Esp32 :: EnableRunMode(void) { note('E'); }
 #endif
 
-BaseType_t wifi_detect(uint16_t *major, uint16_t *minor, char *str, int maxlen) { count(); note('d'); strcpy(str, "test"); return pdTRUE; }
+BaseType_t wifi_detect(uint16_t *major, uint16_t *minor, char *str, int maxlen) { count(); note('d'); *major = 1; *minor = world.module_minor; strcpy(str, "test"); return pdTRUE; }
 int wifi_getmac(uint8_t *mac) { note('m'); return 0; }
 int wifi_scan(void *) { count(); note('C'); return 0; }
+// With world.module_acts, the control module before 1.22: it confirms every radio off, and
+// takes a radio on only while it knows that it is Disabled, which it forgets when the radio
+// off came during its search for networks (world.offs_in_a_search)
+static bool module_disabled;
+static void module_event(int code)
+{
+    command_buf_t ev;
+    memset(&ev, 0, sizeof(ev));
+    ((rpc_header_t *)ev.data)->command = code;
+    ev.size = sizeof(rpc_header_t);
+    arrive(&ev);
+}
 int wifi_enable()
 {
     note('N');
+    if (world.module_acts && module_disabled) {
+        module_disabled = false;
+        module_event(EVENT_DISCONNECTED);
+    }
     if (world.enable_answer_n < 0) {
         return 0; // the requests that fail are done
     }
@@ -318,6 +334,13 @@ static int disables; // the radio offs of this boot
 int wifi_disable()
 {
     note('O');
+    if (world.module_acts) {
+        module_event(EVENT_DISABLED);
+        module_disabled = (world.offs_in_a_search == 0);
+        if (world.offs_in_a_search > 0) {
+            world.offs_in_a_search--;
+        }
+    }
     disables++;
     void (*during)(void) = world.during_disable;
     if (during) {

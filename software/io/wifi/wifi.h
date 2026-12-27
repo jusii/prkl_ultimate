@@ -64,6 +64,7 @@ class WiFi : public Esp32Application
     uint32_t my_gateway;
     uint32_t my_netmask;
     wifi_switch_t radio_switch;
+    bool loses_off; // the module may refuse a radio on after a radio off (wifi_switch_loses_off)
     volatile bool radio_setting_due; // "WiFi Enabled" is to be applied by the task (RadioOn, RadioOff)
     int8_t radio_setting_applied;    // the setting the task applied last: 1, 0, or -1 for none yet
 

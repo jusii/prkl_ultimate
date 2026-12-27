@@ -50,6 +50,7 @@ WiFi :: WiFi()
     my_gateway = 0;
     my_netmask = 0;
     memset(&radio_switch, 0, sizeof(radio_switch));
+    loses_off = false;
     radio_setting_due = false;
     radio_setting_applied = -1;
 }
@@ -293,6 +294,7 @@ void WiFi :: RunModeThread()
             uart->txDebug = false;
             if (wifi_detect(&major, &minor, moduleName, 32)) {
                 state = eWifi_AppDetected;
+                loses_off = wifi_switch_loses_off(major, minor);
 
 #if U64 == 2
                 memset(&voltages, 0, sizeof(voltages));
@@ -414,6 +416,9 @@ void WiFi :: RunModeThread()
                             radio_setting_applied = -1;
                             wifi_switch_on_failed(&radio_switch, xTaskGetTickCount(), pdMS_TO_TICKS(WIFI_SWITCH_CONFIRM_MS));
                         }
+                    } else if (loses_off && (state == eWifi_Disabled)) {
+                        // Taken, but maybe not done: looked at again (WIFI_SWITCH_START_MS)
+                        wifi_switch_on_failed(&radio_switch, xTaskGetTickCount(), pdMS_TO_TICKS(WIFI_SWITCH_START_MS));
                     }
                 } else if (wifi_switch_refused(result = wifi_disable())) {
                     // A recovery keeps the radio on (wifi_switch.h): nothing is waited for
@@ -500,12 +505,20 @@ void WiFi :: RunModeThread()
                         RefreshRoot();
                     }
                 } else if (wifi_switch_on_due(&radio_switch, xTaskGetTickCount())) {
+                    // The module took the radio on: did it do it (WIFI_SWITCH_START_MS)?
+                    bool lost = loses_off && (radio_setting_applied == 1);
+                    if (lost) {
+                        if (state != eWifi_Disabled) {
+                            break;
+                        }
+                        radio_switch.restarting = (wifi_disable() == 0);
+                    }
                     // A radio on that failed is asked for again, at the same pace
                     printf("WiFi module did not take the radio on\n");
                     result = wifi_enable();
-                    if ((result == 0) || wifi_switch_unsupported(result)) {
+                    if (!lost && ((result == 0) || wifi_switch_unsupported(result))) {
                         radio_setting_applied = 1;
-                    } else if (wifi_switch_on_again(&radio_switch, xTaskGetTickCount(), pdMS_TO_TICKS(WIFI_SWITCH_CONFIRM_MS), pdMS_TO_TICKS(WIFI_SWITCH_SLOW_MS))) {
+                    } else if (wifi_switch_on_again(&radio_switch, xTaskGetTickCount(), pdMS_TO_TICKS(lost ? WIFI_SWITCH_START_MS : WIFI_SWITCH_CONFIRM_MS), pdMS_TO_TICKS(WIFI_SWITCH_SLOW_MS))) {
                         UserInterface :: postMessage("WiFi module did not turn its radio on");
                     }
                 }
@@ -560,8 +573,15 @@ void WiFi :: RunModeThread()
             case EVENT_DISABLED:
                 uart->FreeBuffer(buf);
                 state = eWifi_Disabled;
-                feedback.cancel(); // a pick that was under way ends with the radio
-                event_when_enabled = 0;
+                if (!radio_switch.restarting) { // else the radio on follows, and what waits for it stays
+                    feedback.cancel(); // a pick that was under way ends with the radio
+                    event_when_enabled = 0;
+                }
+                radio_switch.restarting = false;
+                // Confirmed after the radio on went out, which the module may refuse
+                if (loses_off && (radio_setting_applied == 1) && !radio_switch.retry_on) {
+                    wifi_switch_on_failed(&radio_switch, xTaskGetTickCount(), pdMS_TO_TICKS(WIFI_SWITCH_START_MS));
+                }
                 wifi_aps.num_records = 0; // nothing to pick while the radio is off
                 netstack->link_down();
                 RefreshRoot();
