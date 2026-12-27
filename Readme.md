@@ -7,7 +7,7 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p23`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`.
+This branch: **`1.2.1s2p23n3`**, prkl `1.2.1s2p23` on Gideon's firmware 3.16, a pre-release. The stable version is `1.2.1s2p23`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -77,11 +77,11 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - Some things Gideon's code has and the official 1.2.1 build leaves out are switched on: the network interfaces are listed in the file browser (as in prkl 1.1.0), the Wi-Fi access point list scans again when it is empty, Wi-Fi comes up at start when the module is already connected, and the modem offers the "Turbo232" hardware mode.
 - The search opens with a box to pick the service, because there are two by default.
 - **A search lists up to 100 results**, as in Spiffy's firmware. The official firmware asks for the first 20. If an answer is larger than the firmware can hold, it says so instead of showing part of it.
-- **Search results show the characters a service escapes.** A title sent as `Castles \u0026 Dungeons` is listed as "Castles & Dungeons", and `\"`, `\\` and `\/` become the quote, the backslash and the slash. The official firmware lists the escape as it was sent. An escape for a control character (`\n`, `\t`, `\u000a`) stays as text, so that no line break gets into a title or a file name. This is for search answers only: the REST API and the files the firmware stores read and write JSON exactly as the official firmware does.
+- **Search results show the characters a service escapes.** A title sent as `Castles \u0026 Dungeons` is listed as "Castles & Dungeons", and `\"`, `\\` and `\/` become the quote, the backslash and the slash. The official firmware lists the escape as it was sent. An escape for a control character (`\n`, `\t`, `\u000a`) stays as text, so that no line break gets into a title or a file name. This is for search answers only. The REST API follows Gideon's 3.16: it takes correct JSON only, so a comma after the last entry gives 400, and `GET /v1/version` says 1.0.
 - **The settings "Enter Home on Startup" and "Home Directory"** are in the User Interface Settings. The official build leaves both out.
 - **With "Enter Home on Startup" enabled, the file browser starts in the home directory**, at power-on and in a telnet session. The official build does neither. (Read from the official source; not compared on a machine.)
 - **"New Search" is in the task menu.** The official build leaves it out.
-- **"SID Detected Socket 1" and "SID Detected Socket 2" cannot be set over REST or from a `.cfg` file.** The supply voltage of a SID socket follows them, so only the detection at start sets them. REST answers 400 unless the value is the one the item already has; a line for them in a `.cfg` is skipped and the rest of the file is loaded. The official firmware accepts both. The refusal of a different value was tested on a PC only, not on a machine: the test machine has SID chips fitted, and a wrong value there would put the wrong voltage on a chip.
+- **"SID Detected Socket 1" and "SID Detected Socket 2" cannot be set over REST or from a `.cfg` file.** The supply voltage of a SID socket follows them, so only the detection at start sets them. REST answers 400 unless the value is the one the item already has; a line for them in a `.cfg` is skipped and the rest of the file is loaded. The official firmware accepts both. The refusal of a different value was tested on a PC and in an emulator only, not on a machine: the test machine has SID chips fitted, and a wrong value there would put the wrong voltage on a chip.
 - **"Save C64 Memory" saves the C64's RAM.** The file holds the 64 KB of RAM, also the RAM under the BASIC and KERNAL ROMs and under the I/O area, whether the menu is open on the C64 screen or used over the network. The official firmware reads through the bus instead: with the menu open on the C64 screen large parts of the file are `$FF` or `$00`, with the machine running the file holds the ROMs and the I/O registers, and after a pause over REST it holds an old screen. The fix is Christian Gleissner's, from Gideon's code (issue #978).
 - **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
@@ -160,7 +160,7 @@ This was tested on the XC7A50T machine with the `.ue2` form: from prkl `1.2.1s2p
 **Note your settings first.** The official updater asks "Reformat Flash Memory? (Recommended)". If you answer yes:
 
 - every setting is back at its factory default, the video mode included
-- the files in `/Flash` are gone: `server.json`, `branding.json` and prkl's web page. The updater installs the official web page
+- the files in `/Flash` are gone: `server.json`, `branding.json`, prkl's web page and its two scripts `special.js` and `cbm_prg_studio.js`. The updater installs the official web page
 - the network services (web, FTP, telnet) are off until you switch them on again in the menu
 
 That is the state the machine was in after the test. What stays if you answer no was not tried.
