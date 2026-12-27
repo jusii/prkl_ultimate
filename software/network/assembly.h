@@ -37,6 +37,7 @@ class Assembly
     SearchServer *server;
     int socket_fd;
     HTTPReqMessage response;
+    SliceWait wait; // the same limit on a silent server as HttpRequest
 
     int   connect_to_server(void);
     void  close_connection(void);

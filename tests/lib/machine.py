@@ -149,6 +149,13 @@ IDENT_SWITCHES_LIVE = _fix(
     "firmware restart",
     (U2,))
 
+# What tests/e2e/network/tcp_port_reuse_test.py asserts. Not measured on a C64
+# Ultimate: listed because its releases predate the fix. Delete once it has it.
+TCP_PORT_REUSE = _fix(
+    "tcp-port-reuse",
+    "a new connection from a client port that was used a moment ago comes up at once",
+    (C64U,))
+
 # Measured with the argument sweep of tests/e2e/monitor/monitor_test.py, which
 # types a command argument character by character and reads the field back
 # with nothing re-sent, and an outstanding defect rather than a lagging
@@ -201,6 +208,17 @@ JOYSTICK_RELEASE_AFTER_TAP_IN_ONE_BATCH_WINS = _fix(
 REST_MOUSE_INPUT = _fix(
     "rest-mouse-input",
     "machine:input accepts mouse events and reports the mouse's state",
+    (C64U,))
+
+# What the Paddle Override check of tests/e2e/api/input_test.py asserts (#1215).
+# Before the fix the setting was read from a store that does not hold it, and
+# the override was always on. Not measured on a C64 Ultimate: listed because its
+# releases predate the fix. Served by the input machine. Delete once the C64
+# Ultimate carries it.
+PADDLE_OVERRIDE_SWITCHES = _fix(
+    "paddle-override-switches",
+    "with Paddle Override disabled, the POT registers of a SID in a socket are "
+    "read from that chip rather than from the machine's own paddle values",
     (C64U,))
 
 # The strict JSON reading of GideonZ/1541ultimate#1193, which the "almost

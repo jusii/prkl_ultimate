@@ -363,27 +363,36 @@ API_DOC(GET, machine, readmem,
                 "What comes back for an address that a ROM or an I/O register also occupies "
                 "depends on the bank configuration at the moment of the read, so a read at $E000 "
                 "returns the KERNAL or the RAM underneath it depending on the processor port. "
-                "Pause the machine first if the values have to be consistent with each other.\n"
+                "Pause the machine first if the values have to be consistent with each other. On the U64, "
+                "U64-II and C64U a running machine is read without stopping the processor, so the bytes "
+                "are not a snapshot, and a 4 KB read takes about 150 ms instead of about 16 ms. A "
+                "multi-byte value (a pointer, a counter) can be read mid-update, because the bytes "
+                "are read about 35 us apart.\n"
                 "\n"
-                "A read stops a running C64 for a moment, many times over for a long read. While "
-                "an emulated disk drive is working on a disk, such a stop can spoil the transfer "
-                "that is going on. With `drive_idle=1` the read is done only while no drive has "
-                "its motor on: it waits up to 200 ms for the drives to stop and otherwise answers "
-                "423 without reading anything. A program that reads often, such as a live view "
-                "of the screen, should ask this way. A paused machine is read at once.")
+                "mode=stop stops the processor for one copy, which is much faster for large reads on those "
+                "machines but can break an IEC transfer or a print job in progress. The other products "
+                "stop the processor in either mode.\n"
+                "\n"
+                "With `drive_idle=1` a running machine is read only while no emulated disk drive has its "
+                "motor on: the call waits up to 200 ms for the drives to stop and otherwise answers 423 "
+                "without reading anything. It can be combined with mode=stop. A paused machine is read at "
+                "once.")
     PATH("/v1/machine:readmem", "readMemory", "")
     PARAM("address", "string", "Start address in hexadecimal, 0000 to FFFF.", "", "D020")
     PARAM("length", "integer(1..65536)", "Number of bytes to read.", "256", "2")
+    PARAM("mode", "string", "live reads while the processor runs, where the product can; stop stops it "
+          "for the copy.", "live", "stop")
     PARAM("drive_idle", "integer(1..1)", "Read only while no emulated drive is working; answer 423 otherwise.", "", "1")
     RESPONSE("200", "application/octet-stream", "", "The bytes read.", "")
     RESPONSE_ERROR("400", "Invalid address", "")
     RESPONSE_ERROR("400", "Invalid length", "")
+    RESPONSE_ERROR("400", "Invalid mode", "")
     RESPONSE_ERROR("400", "Invalid drive_idle", "")
     RESPONSE_ERROR("400", "Memory read exceeds location $FFFF", "")
     RESPONSE_ERROR("423", "Drive busy", "")
     RESPONSE_ERROR("500", "Out of memory", "")
 )
-API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length", P_OPTIONAL}, {"drive_idle", P_OPTIONAL} }))
+API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length", P_OPTIONAL}, {"mode", P_OPTIONAL}, {"drive_idle", P_OPTIONAL} }))
 {
     int address;
     if (!parse_hex(args["address"], 0xFFFF, address)) {
@@ -405,11 +414,24 @@ API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length
         return;
     }
 
-    const char *drive_idle = args["drive_idle"];
-    if (drive_idle && strcmp(drive_idle, "1") != 0) {
-        resp->error("Invalid drive_idle");
+    const char *mode = args.get_or("mode", "live");
+    int command = C64_DMA_RAW_READ;
+    if (strcmp(mode, "stop") == 0) {
+        command = C64_DMA_RAW_READ_STOPPED;
+    } else if (strcmp(mode, "live") != 0) {
+        resp->error("Invalid mode");
         resp->json_response(HTTP_BAD_REQUEST);
         return;
+    }
+
+    const char *drive_idle = args["drive_idle"];
+    if (drive_idle) {
+        if (strcmp(drive_idle, "1") != 0) {
+            resp->error("Invalid drive_idle");
+            resp->json_response(HTTP_BAD_REQUEST);
+            return;
+        }
+        command = (command == C64_DMA_RAW_READ_STOPPED) ? C64_DMA_RAW_READ_IDLE_STOPPED : C64_DMA_RAW_READ_IDLE;
     }
 
     // Use malloc (not new): operator new panics and spins forever on OOM, so a
@@ -422,8 +444,7 @@ API_CALL(GET, machine, readmem, NULL, ARRAY( { {"address", P_REQUIRED}, {"length
         return;
     }
 
-    SubsysCommand *cmd = new SubsysCommand(NULL, SUBSYSID_C64, drive_idle ? C64_DMA_RAW_READ_IDLE : C64_DMA_RAW_READ,
-                                           address, buffer, datalen);
+    SubsysCommand *cmd = new SubsysCommand(NULL, SUBSYSID_C64, command, address, buffer, datalen);
     SubsysResultCode_t retval = cmd->execute();
     if (retval.status == SSRET_OK) {
         // output result in JSON format

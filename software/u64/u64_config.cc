@@ -842,8 +842,7 @@ void U64Config :: U64SidSockets :: effectuate_settings()
     }
 
 #if U64 == 2
-    if(i2c) {
-        i2c->i2c_lock("SID Configuration");
+    if(i2c && i2c->i2c_lock("SID Configuration")) {
         i2c->set_channel(I2C_CHANNEL_1V8);
         i2c->i2c_write_byte(0x40, 0x01, sid_ctrl_value);
         i2c->i2c_write_byte(0x40, 0x03, 0x00);
@@ -918,6 +917,7 @@ void U64Config :: U64SidAddressing :: effectuate_settings()
     C64_EMUSID2_MASK = C64_EMUSID2_MASK_BAK = mask[3];
 
     C64_STEREO_ADDRSEL = C64_STEREO_ADDRSEL_BAK = cfg->get_value(CFG_STEREO_DIFF);
+    C64_PADDLE_EN = cfg->get_value(CFG_PADDLE_EN);
     C64_EMUSID_SPLIT =  C64_EMUSID_SPLIT_BAK = cfg->get_value(CFG_EMUSID_SPLIT);
 
     printf("Resulting address map: Slot1: %02X/%02X (%s) Slot2: %02X/%02X (%s) SlotSplit: %02X.  Emu1: %02X/%02X  Emu2: %02X/%02X  Emu Split: %02X\n",
@@ -933,6 +933,7 @@ U64Config :: U64Config() : SubSystem(SUBSYSID_U64)
 {
     systemMode = e_NOT_SET;
     hdmiMode = e_480p_576p;
+    edid_size = 0;
 
     U64_ETHSTREAM_ENA = 0;
 	skipReset = false;
@@ -1114,7 +1115,8 @@ void U64Config :: effectuate_settings()
     if(!cfg)
         return;
 
-    C64_PADDLE_EN    = cfg->get_value(CFG_PADDLE_EN);
+    // C64_PADDLE_EN: written by U64SidAddressing, whose store holds "Paddle Override"
+    // (this store has no such item: get_value returned -1, so the override was always on)
     C64_PADDLE_SWAP  = cfg->get_value(CFG_JOYSWAP) & 1;
 #if U64 == 2
     // Values 2 and up select the WASD modes; only bit 0 is the port swap.
@@ -1852,9 +1854,17 @@ SubsysResultCode_e U64Config :: executeCommand(SubsysCommand *cmd)
     		if (U64_HDMI_REG & U64_HDMI_HPD_CURRENT) {
     			U64_HDMI_REG = U64_HDMI_DDC_ENABLE;
     			printf("Monitor detected, now reading EDID.\n");
-                i2c->i2c_lock("EDID Read");
+                if (!i2c->i2c_lock("EDID Read")) {
+                    U64_HDMI_REG = U64_HDMI_DDC_DISABLE;
+                    cmd->user_interface->popup("Failed to read EDID", BUTTON_OK);
+                    break;
+                }
                 i2c->set_channel(I2C_CHANNEL_HDMI);
-    			if (i2c->i2c_read_block(0xA0, 0x00, edid, 256) == 0) {
+                int result = i2c->i2c_read_block(0xA0, 0x00, edid, 256);
+                // Release the bus first: the dialog below waits for a person.
+                U64_HDMI_REG = U64_HDMI_DDC_DISABLE;
+                i2c->i2c_unlock();
+    			if (result == 0) {
     				if ((cmd->user_interface->string_box("Reading EDID OK. Save to:", name, 31) > 0) && (*name)) {
     					set_extension(name, ".bin", 32);
     			        fres = fm->fopen(cmd->path.c_str(), name, FA_WRITE | FA_CREATE_NEW | FA_CREATE_ALWAYS, &f);
@@ -1866,8 +1876,6 @@ SubsysResultCode_e U64Config :: executeCommand(SubsysCommand *cmd)
     			} else {
     			    cmd->user_interface->popup("Failed to read EDID", BUTTON_OK);
     			}
-    			U64_HDMI_REG = U64_HDMI_DDC_DISABLE;
-                i2c->i2c_unlock();
     		}
     	}
     	break;
@@ -2719,10 +2727,9 @@ void U64Config :: clear_ram()
 
 bool U64Config :: read_edid()
 {
-    edid_size = 0;
-
     if ((U64_HDMI_REG & U64_HDMI_HPD_CURRENT) == 0) {
         printf("No HPD - no digital monitor attached.\n");
+        edid_size = 0;
         return false;
     }
     if(!i2c) {
@@ -2732,7 +2739,11 @@ bool U64Config :: read_edid()
 
     U64_HDMI_REG = U64_HDMI_DDC_ENABLE;
 
-    i2c->i2c_lock("HDMI check");
+    if (!i2c->i2c_lock("HDMI check")) {
+        U64_HDMI_REG = U64_HDMI_DDC_DISABLE;
+        return false;
+    }
+    edid_size = 0;
     i2c->set_channel(I2C_CHANNEL_HDMI);
     if (i2c->i2c_read_block(0xA0, 0x00, edid, 128) != 0) {
         printf("EDID Read Block 0 FAILED.\n");

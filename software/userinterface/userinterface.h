@@ -45,6 +45,7 @@
 #define CFG_USERIF_TEMP_AUTO_CLEANUP 0x0F
 #define CFG_USERIF_TEMP_USE_CACHE_SUBFOLDER 0x10
 #define CFG_USERIF_CBM_NAMES   0x11
+#define CFG_USERIF_LINE_DRAWING 0x12   // Telnet: LINE_DRAWING_* (screen.h)
 #define CFG_USERIF_PRKL_BANNER 0x40 // prkl: kept clear of the upstream numbering
 #define CFG_USERIF_STYLE       0x41
 #define CFG_USERIF_DISK_DEFAULT 0x42

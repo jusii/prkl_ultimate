@@ -251,6 +251,7 @@ SubsysResultCode_e C64_Subsys::executeCommand(SubsysCommand *cmd)
         case C64_DMA_BUFFER:
         case C64_DMA_RAW_WRITE:
         case C64_DMA_RAW_READ:
+        case C64_DMA_RAW_READ_STOPPED:
         case C64_STOP_COMMAND:
             if (!c64->lock_ownership(C64::OWNERSHIP_WAIT)) {
                 return SSRET_INTERNAL_ERROR;
@@ -559,7 +560,9 @@ SubsysResultCode_e C64_Subsys::executeCommand(SubsysCommand *cmd)
             }
             break;
         case C64_DMA_RAW_READ_IDLE:
-            switch (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1, true)) {
+        case C64_DMA_RAW_READ_IDLE_STOPPED:
+            switch (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1,
+                    DMA_READ_DRIVE_IDLE | (cmd->functionID == C64_DMA_RAW_READ_IDLE_STOPPED ? DMA_READ_STOP_CPU : 0))) {
             case DMA_READ_DRIVE_BUSY:
                 result = SSRET_DRIVE_BUSY;
                 break;
@@ -569,7 +572,9 @@ SubsysResultCode_e C64_Subsys::executeCommand(SubsysCommand *cmd)
             }
             break;
         case C64_DMA_RAW_READ:
-            if (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1) < 0) {
+        case C64_DMA_RAW_READ_STOPPED:
+            if (dma_load_raw_buffer((uint16_t)cmd->mode, (uint8_t *)cmd->buffer, cmd->bufferSize, 1,
+                    cmd->functionID == C64_DMA_RAW_READ_STOPPED ? DMA_READ_STOP_CPU : 0) < 0) {
                 result = SSRET_INTERNAL_ERROR;
             }
             break;
@@ -690,21 +695,25 @@ int C64_Subsys :: dma_load_raw(File *f)
 }
 
 #if U64
-// A read of a running machine: bytes per stop, and how long the CPU runs between two stops,
-// in steps of 5 us. A stop costs about 75 us plus 1 us per byte. Stops of 64 bytes still cut
-// a LOAD short now and then; 16 bytes did not. Smaller is not better: the disk drives stand
-// still with the machine and lose the sector under the head at every stop.
-#define DMA_READ_PIECE 16
-#define DMA_READ_RUN_STEPS 30
+// A read of a running C64 does not stop the 6510 (#1120). The memory window serves each byte by
+// stealing one cycle from it, and nothing longer, as long as the accesses are spaced out. Measured
+// with a CIA timer loop on the C64 on a C64 Ultimate and an Ultimate 64 Elite (the cost per byte on
+// the C64 Ultimate only):
+// - one stolen cycle per byte;
+// - with a pause of wait_10us(1) or wait_10us(2) between the bytes (10 to 15 us and 20 to 25 us:
+//   wait_10us(n) waits 2n+1 counts of 5 us) no halt of 4 cycles or more; with no pause the steals
+//   run together into halts of more than 230 cycles (the meter does not measure longer ones);
+// - an IEC LOAD under polling hung once in 4 trials with the shorter pause and never with the longer.
+// So the pause is essential, and it is the longer one. A 4 KB read takes about 150 ms with it
+// (about 35 us per byte, so 64 KB take about 2.3 s).
+// The bytes are not one snapshot: the machine runs all the time.
+#define READ_BYTE_GAP_10US    2
+// One tick of sleep every READ_BYTES_PER_YIELD bytes, so that tasks of lower priority still run
+// during a 64 KB read: a task of priority 0 gets about one tick per 2048 bytes (about 72 ms).
+#define READ_BYTES_PER_YIELD  2048
+// How often a read that asked for idle drives looks at their motors again.
+#define READ_BYTES_PER_DRIVE_CHECK 16
 
-// The timer is shared between tasks without a lock. Started at 200 (1 ms), as stop() and
-// wait_ms() start it, this can make somebody else's wait longer but not shorter.
-static void dma_read_let_run(void)
-{
-    ioWrite8(ITU_TIMER, 200);
-    while (ioRead8(ITU_TIMER) > 200 - DMA_READ_RUN_STEPS)
-        ;
-}
 #endif
 
 // A drive that has its motor on is working on a disk. The disk turns on while a stop holds
@@ -717,13 +726,15 @@ static bool a_drive_works(void)
 // How long a read that asked for idle drives waits for them, in ticks (200 ms).
 #define DMA_READ_IDLE_WAIT_TICKS 40
 
-// With drive_idle, a running machine is read only while no drive works; -1 if one does.
-int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, bool drive_idle)
+// With DMA_READ_DRIVE_IDLE, a running machine is read only while no drive works;
+// DMA_READ_DRIVE_BUSY if one does.
+int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, int flags)
 {
     // Must not release the host while frozen, or it would tear down the freeze
     // monitor; the frozen path instead routes through dma_transfer_frozen,
     // which honours the freezer's own mode/cart banking.
     bool i_stopped_it = false;
+    bool drive_idle = rw && (flags & DMA_READ_DRIVE_IDLE);
     if (drive_idle && !c64->is_stopped()) {
         for (int i = 0; a_drive_works(); i++) {
             if (i >= DMA_READ_IDLE_WAIT_TICKS) {
@@ -747,6 +758,36 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
         }
         c64->release_ownership();
     }
+#if U64
+    // Where the memory window reaches the C64's memory by direct DMA (U64, U64-II, C64U), a read of
+    // a running machine needs no stop. A machine that is frozen or was stopped by someone else, a
+    // read that asks for the stop, and every write, take the copy below. The ITU timer that
+    // wait_10us uses is shared with other tasks: the scheduler is suspended around each pause and
+    // the timer is put back afterwards.
+    if (rw && !(flags & DMA_READ_STOP_CPU) && !c64->isFrozen && !c64->is_stopped()) {
+        volatile uint8_t *src = (volatile uint8_t *)(C64_MEMORY_BASE + offset);
+        for (int i = 0; i < length; i++) {
+            if (drive_idle && (i % READ_BYTES_PER_DRIVE_CHECK == 0) && a_drive_works()) {
+                // Started while the read was going: nothing is returned, not a part.
+                c64->unlock_ownership();
+                return DMA_READ_DRIVE_BUSY;
+            }
+            buffer[i] = src[i];
+            if (i + 1 < length) {
+                vTaskSuspendAll();
+                uint8_t timer = ioRead8(ITU_TIMER);
+                wait_10us(READ_BYTE_GAP_10US);
+                ioWrite8(ITU_TIMER, timer);
+                xTaskResumeAll();
+                if ((i + 1) % READ_BYTES_PER_YIELD == 0) {
+                    vTaskDelay(1);
+                }
+            }
+        }
+        c64->unlock_ownership();
+        return length;
+    }
+#endif
     if(!c64->is_stopped()) {
         c64->stop(false);
         i_stopped_it = true;
@@ -757,57 +798,6 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
     } else {
         volatile uint8_t *dest = (volatile uint8_t *)(C64_MEMORY_BASE + offset);
 
-#if U64
-        if (rw && i_stopped_it) {
-            // A running machine is held for about 1 us per byte copied plus the stop itself, and
-            // a C64 that is held for more than some 100 us while it talks to a disk drive misses
-            // bits or takes the silence for the end of the file. So a read of a running machine
-            // goes in pieces, each a stop of its own, with the CPU running in between. The
-            // bytes are then not from one moment; machine:pause before the read gives that.
-            // The stop above showed that the machine can be stopped; stop() does not return
-            // otherwise, and below it runs with the scheduler suspended.
-            c64->resume();
-            i_stopped_it = false;
-            int done = 0;
-            while (done < length) {
-                if (drive_idle && a_drive_works()) {
-                    // Started while the read was going: nothing is returned, not a part.
-                    c64->unlock_ownership();
-                    return DMA_READ_DRIVE_BUSY;
-                }
-                int n = length - done;
-                if (n > DMA_READ_PIECE) {
-                    n = DMA_READ_PIECE;
-                }
-                // No other task may run between the stop and the release: it would make the
-                // stop longer, or be the menu taking the machine in the middle.
-                vTaskSuspendAll();
-                bool running = !c64->is_stopped();
-                if (running) {
-                    c64->stop(false);
-                    memcpy(buffer + done, (void *)(dest + done), n);
-                    c64->resume();
-                }
-                xTaskResumeAll();
-                if (!running) {
-                    break;
-                }
-                done += n;
-                if (done < length) {
-                    dma_read_let_run();
-                }
-            }
-            if (done < length) {
-                // The menu or a pause stopped the machine meanwhile: the rest in one copy,
-                // as for a read that found it stopped.
-                if (c64->isFrozen) {
-                    c64->dma_transfer_frozen(offset + done, buffer + done, length - done, 1);
-                } else {
-                    memcpy(buffer + done, (void *)(dest + done), length - done);
-                }
-            }
-        } else
-#endif
         if (rw) {
             memcpy(buffer, (void *)dest, length);
         } else {

@@ -19,6 +19,9 @@
 class C64;
 // What dma_load_raw_buffer returns for a working drive; -1 is a machine that could not be taken.
 #define DMA_READ_DRIVE_BUSY (-2)
+// Flags of a read by dma_load_raw_buffer.
+#define DMA_READ_STOP_CPU   1 // stop the 6510 for one copy
+#define DMA_READ_DRIVE_IDLE 2 // read a running machine only while no emulated drive works
 
 class C64_Subsys : public SubSystem, ObjectWithMenu
 {
@@ -60,7 +63,7 @@ class C64_Subsys : public SubSystem, ObjectWithMenu
     		const char *name, uint8_t run_mode, uint8_t drv, uint16_t reloc=0);
     int  dma_load_buffer(uint8_t prg_buffer, uint8_t run_mode, uint16_t reloc=0);
     int  dma_load_raw(File *f);
-    int  dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, bool drive_idle = false);
+    int  dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, int flags = 0);
     static bool release_client(C64 *c64);
 
     int  load_file_dma(File *f, uint16_t reloc);
