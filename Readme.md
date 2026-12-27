@@ -86,6 +86,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
+- **"WiFi Enabled" in the Wi-Fi settings is kept over a power cut.** "Enable" and "Disable" in the menu change this setting. The official firmware has no such setting there, and Wi-Fi is on again after a power cut. The Wi-Fi module of official 1.2.1 (firmware 1.14) can ignore an "Enable" when Wi-Fi was switched off while it searched for networks. prkl notices this and switches Wi-Fi off and on once more, so Wi-Fi may come on about 3 seconds after the "Enable". Module firmware 1.22 and later does not need this.
 
 ---
 
