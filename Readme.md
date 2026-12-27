@@ -89,7 +89,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
 - **A Telnet program's own messages are not taken for keys.** Programs such as PuTTY send a few bytes when they connect. The official firmware takes them for key presses: files get marked and put on the clipboard. prkl up to `1.2.1s2p23` could also reset the C64, because one of the bytes is C=+X. The fix is Jarkko Lehti's, from Gideon's code (#1221).
 - **Enter in a Telnet session does not swap the joystick ports.** Many Telnet programs send Enter as two characters, and the second one was read as C=+J. In the official firmware this happens when Enter confirms a menu entry; in prkl up to `1.2.1s2p23` it happened on most presses of Enter. The fix is Jarkko Lehti's (#1219).
-- **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In prkl up to `1.2.1s2p23` it had no effect: the override was always on. The official firmware has the same code (read in the source, not tried on a machine). With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
+- **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In the official firmware and in prkl up to `1.2.1s2p23` it has no effect: the override is always on. With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
 - **A context menu that was open when the menu was closed is shown again.** With "Interface Type" set to "Freeze", the official firmware and prkl up to `1.2.1s2p23` bring the file browser back without it, but the keys still go to it, and RETURN runs an entry you cannot see. The fix is Jarkko Lehti's (#1248).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
 
@@ -195,7 +195,7 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 
 Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
 
-On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6.
+On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6. On MultiCore 0.3.10 with prkl 1.2.1s2p24 the same steps were walked; it asks "Start full firmware?" after RETURN, and a second RETURN starts prkl.
 
 MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
@@ -203,7 +203,7 @@ The `.txp` brings no web page. The machine keeps serving the page that is in its
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3 and 0.3.6, and both stopped as described.
+The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3, 0.3.6 and 0.3.10, and both stopped as described.
 
 - **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.
