@@ -200,7 +200,7 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 
 Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
 
-On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6. On MultiCore 0.3.10 with prkl 1.2.1s2p24 the same steps were walked; it asks "Start full firmware?" after RETURN, and a second RETURN starts prkl.
+On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6. On MultiCore 0.3.10 with prkl 1.2.1s2p24 the same steps were walked; it asks "Start full firmware?" after RETURN, and a second RETURN starts prkl. This version, `1.2.1s2p24n1`, was walked the same way on 0.3.10.
 
 MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
@@ -252,8 +252,8 @@ Reading the C64's memory over the network (`GET /v1/machine:readmem`) no longer 
 
 **How it works in this version:**
 
-- **A running C64 is read byte by byte, without being stopped.** This is Gideon's code (#1252, #1254). It replaces prkl's 16-byte pieces. In 106 test transfers beside a tool that read without asking for idle drives, none was faulty; 20 of them were beside reads sent back to back, which made every SAVE fail before.
-- **Large reads are slower**: 1000 bytes take about 35 ms, 8 KB about 0.3 s and all 64 KB about 2.2 s. The web server answers nobody else during a read.
+- **A running C64 is read byte by byte, without being stopped.** This is Gideon's code (#1252, #1254). It replaces prkl's 16-byte pieces. In 124 test transfers beside a tool that read without asking for idle drives, none was faulty; 20 of them were beside reads sent back to back, which made every SAVE fail before.
+- **Large reads are slower**: 1000 bytes take about 45 ms, 8 KB about 0.3 s and all 64 KB about 2.3 s. With `mode=stop` that is 13 ms, 32 ms and 0.2 s. The web server answers nobody else during a read.
 - **`mode=stop`** stops the C64 for one fast copy, as the official firmware always does. It can damage a transfer that is running. `mode=live` is the default.
 - **`drive_idle=1`**, prkl's own parameter, is kept: `GET /v1/machine:readmem?address=0400&length=1000&drive_idle=1`. The memory is then read only while no emulated drive has its motor on. If a motor is still on after 0.2 seconds, nothing is read and the answer is HTTP 423 with the error text "Drive busy". It can be combined with `mode=stop`, and there it is needed most.
 - A paused C64 is read in one piece, as before.
