@@ -7,9 +7,9 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p23`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `23`.
+Current version: **`1.2.1s2p24`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `24`.
 
-**A pre-release on a newer base:** [`1.2.1s2p23n3`](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p23n3) is this version with Gideon's Ultimate firmware 3.16 merged in (branch [`prkl-next`](https://github.com/jusii/prkl_ultimate/tree/prkl-next)). It stands beside the stable version and does not replace it: it is for people who want the newer base now and can live with a rough edge. Its release notes say what changes.
+**A pre-release on a newer base:** [`1.2.1s2p23n3`](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p23n3) is prkl `1.2.1s2p23` with Gideon's Ultimate firmware 3.16 merged in (branch [`prkl-next`](https://github.com/jusii/prkl_ultimate/tree/prkl-next)). It stands beside the stable version and does not replace it: it is for people who want the newer base now and can live with a rough edge. Its release notes say what changes.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -87,6 +87,10 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **"Save C64 Memory" saves the C64's RAM.** The file holds the 64 KB of RAM, also the RAM under the BASIC and KERNAL ROMs and under the I/O area, whether the menu is open on the C64 screen or used over the network. The official firmware reads through the bus instead: with the menu open on the C64 screen large parts of the file are `$FF` or `$00`, with the machine running the file holds the ROMs and the I/O registers, and after a pause over REST it holds an old screen. The fix is Christian Gleissner's, from Gideon's code (issue #978).
 - **A text setting that is too long for its row is shown cut, with "..." at the end.** A long "Home Directory" is the usual case. The value itself is kept whole, and the editor shows all of it.
 - **A line in a `.cfg` file that is longer than 319 characters is skipped.** "Load Settings" reports it as "Line N: Line too long.", reads the lines after it as usual and says the file had errors. A section whose `[name]` line is too long is skipped whole. The official firmware reads such a line without its end and takes the rest of it for a new line. The settings files the firmware writes itself have no line that long.
+- **A Telnet program's own messages are not taken for keys.** Programs such as PuTTY send a few bytes when they connect. The official firmware takes them for key presses: files get marked and put on the clipboard. prkl up to `1.2.1s2p23` could also reset the C64, because one of the bytes is C=+X. The fix is Jarkko Lehti's, from Gideon's code (#1221).
+- **Enter in a Telnet session does not swap the joystick ports.** Many Telnet programs send Enter as two characters, and the second one was read as C=+J. In the official firmware this happens when Enter confirms a menu entry; in prkl up to `1.2.1s2p23` it happened on most presses of Enter. The fix is Jarkko Lehti's (#1219).
+- **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In prkl up to `1.2.1s2p23` it had no effect: the override was always on. The official firmware has the same code (read in the source, not tried on a machine). With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
+- **A context menu that was open when the menu was closed is shown again.** With "Interface Type" set to "Freeze", the official firmware and prkl up to `1.2.1s2p23` bring the file browser back without it, but the keys still go to it, and RETURN runs an entry you cannot see. The fix is Jarkko Lehti's (#1248).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
 
 ---
@@ -475,6 +479,7 @@ The source tree of the product firmware contained trademarks and logos. Spiffy r
 - **Gideon Zweijtzer** wrote the Ultimate firmware and has maintained it for many years. Nearly all of what runs on your machine is his work.
 - **The Spiffy crew** (Nifty!, Snazzy) made the patch loaders, the hotkeys, the search list, the branding file and much more. prkl exists because their fork did.
 - **Everyone in [AUTHORS](AUTHORS.txt)** who contributed to the original project, and the authors of the fixes that reached prkl 1.1.0 as backports and are now part of the base: Christian Gleissner, Bart van Leeuwen, WilfredC64.
+- **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu that `1.2.1s2p24` takes from Gideon's repository.
 - **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
 Stay spiffy!
