@@ -7,9 +7,9 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-1.2.1`, is prkl on the code of the **official firmware 1.2.1**. The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-Current version: **`1.2.1s2p24`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `24`.
+Current version: **`1.2.1s2p25`**. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `25`.
 
-**A pre-release on a newer base:** [`1.2.1s2p23n3`](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p23n3) is prkl `1.2.1s2p23` with Gideon's Ultimate firmware 3.16 merged in (branch [`prkl-next`](https://github.com/jusii/prkl_ultimate/tree/prkl-next)). It stands beside the stable version and does not replace it: it is for people who want the newer base now and can live with a rough edge. Its release notes say what changes.
+**A pre-release on a newer base:** [`1.2.1s2p24n1`](https://github.com/jusii/prkl_ultimate/releases/tag/v1.2.1s2p24n1) is prkl `1.2.1s2p24` with Gideon's Ultimate firmware 3.16 and his later work merged in (branch [`prkl-next`](https://github.com/jusii/prkl_ultimate/tree/prkl-next)). It stands beside the stable version and does not replace it: it is for people who want the newer base now and can live with a rough edge. Its release notes say what changes.
 
 > **Tested on one kind of machine only.** prkl 1.2.1 has only been run on the Commodore 64 Ultimate with the XC7A50T FPGA. The newer machines with the larger FPGA (XC7A100T, the ones that take `.cfw` files only) are **not tested**: nobody on the project has one.
 >
@@ -91,6 +91,9 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **Enter in a Telnet session does not swap the joystick ports.** Many Telnet programs send Enter as two characters, and the second one was read as C=+J. In the official firmware this happens when Enter confirms a menu entry; in prkl up to `1.2.1s2p23` it happened on most presses of Enter. The fix is Jarkko Lehti's (#1219).
 - **"Paddle Override" works.** The setting is under F2, both in "Joystick" and in "SID Addressing". In the official firmware and in prkl up to `1.2.1s2p23` it has no effect: the override is always on. With "Disabled", a program that reads the paddles gets the values from the SID chip in the socket. "Enabled", the default, works as before. The fix is Jarkko Lehti's (#1249).
 - **A context menu that was open when the menu was closed is shown again.** With "Interface Type" set to "Freeze", the official firmware and prkl up to `1.2.1s2p23` bring the file browser back without it, but the keys still go to it, and RETURN runs an entry you cannot see. The fix is Jarkko Lehti's (#1248).
+- **A PAL C64 does not hang when something reads its memory while it prints or saves.** The virtual printer and the SoftIEC drive answer the last byte of a transfer with a short pulse, and the C64 waits for that pulse without a limit. In prkl up to `1.2.1s2p24` the pulse lasts 70 µs, as in the source of the official firmware (not run for this). A C64 that is stopped for a memory read at that moment can miss it, and then it hangs for good. Jarkko Lehti found the cause; the fix for Gideon's code (#1276) makes the pulse 80 µs. **prkl uses 250 µs**, because its memory reads stop the C64 again and again and 80 µs were not enough. The serial bus has no upper limit for this pulse.
+- **The first stop of a memory read is as short as the others.** This is prkl's own change to its own way of reading. In `1.2.1s2p21` to `1.2.1s2p24` other work of the firmware could come in between and make that one stop longer. The wait for a stop now has a limit as well: if the C64 cannot be stopped at once, the read lets the rest of the firmware run and tries again.
+- **JiffyDOS LOADs from the SoftIEC drive wait longer for the C64.** At the start of each part of the file the drive holds its answer for 200 µs. In prkl up to `1.2.1s2p24` and in the source of the official firmware it is 50 µs; a C64 that looked too late took the file for finished or waited for good. The fix is JC-000's, from Gideon's code (#1130).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
 
 ---
@@ -257,7 +260,7 @@ With the new C64 Screen view open on "Play", 164 test transfers on the 1541, the
 **What is left:**
 
 - **Tools that read without `drive_idle=1`** are much less likely to disturb a transfer than before. They are not unable to. With a reader that fetched the screen four times a second, 3 of 86 test transfers were not right, against 25 of 36 before. Reads sent back to back made every SAVE of the test fail, with a drive error.
-- **The virtual printer and real drives on the serial bus are not covered.** The firmware only looks at the motors of the two emulated drives.
+- **`drive_idle=1` does not cover the virtual printer, the SoftIEC drive and real drives on the serial bus.** The firmware only looks at the motors of the two emulated drives.
 - **Writing memory** (`writemem`) stops the C64 for the whole copy, as before.
 - **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. An older page reads four times a second and does not ask for idle drives, so only the first point above helps it. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
 - The bytes of one read of a running C64 are no longer all from the same moment.
@@ -479,7 +482,8 @@ The source tree of the product firmware contained trademarks and logos. Spiffy r
 - **Gideon Zweijtzer** wrote the Ultimate firmware and has maintained it for many years. Nearly all of what runs on your machine is his work.
 - **The Spiffy crew** (Nifty!, Snazzy) made the patch loaders, the hotkeys, the search list, the branding file and much more. prkl exists because their fork did.
 - **Everyone in [AUTHORS](AUTHORS.txt)** who contributed to the original project, and the authors of the fixes that reached prkl 1.1.0 as backports and are now part of the base: Christian Gleissner, Bart van Leeuwen, WilfredC64.
-- **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu that `1.2.1s2p24` takes from Gideon's repository.
+- **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu in `1.2.1s2p24`, all taken from Gideon's repository, and found the cause of the hang on the serial bus that `1.2.1s2p25` fixes.
+- **JC-000** wrote the JiffyDOS fix for the SoftIEC drive in `1.2.1s2p25`, also taken from Gideon's repository.
 - **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
 Stay spiffy!
