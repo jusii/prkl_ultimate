@@ -263,7 +263,9 @@ Reading the C64's memory over the network (`GET /v1/machine:readmem`) no longer 
 
 - The bytes of one read of a running C64 are not all from the same moment. Pause the machine first, or use `mode=stop`, if they have to fit together.
 - **Writing memory** (`writemem`) stops the C64 for the whole copy, as before.
-- **The virtual printer and real drives on the serial bus** were not tested beside a reader. `drive_idle` only looks at the motors of the two emulated drives.
+- **Printing and SoftIEC on a PAL C64.** Up to `1.2.1s2p24` a read could stop the C64 for good while it printed to the virtual printer or wrote to the SoftIEC drive. This is fixed here (#1276, Jarkko Lehti). Real drives on the serial bus were not tested beside a reader.
+- **C64 programs that use the command interface (UCI).** A reply arrives whole: while one is waiting, a read stops the C64 for a moment, as `mode=stop` does (#1258, JC-000). Bytes the program *sends* can still arrive twice while something reads the memory, also the Screen page. That needs a newer FPGA core. Read with `mode=stop` while such a program runs, or close the page.
+- **`drive_idle=1`** only looks at the motors of the two emulated drives. It does not cover the SoftIEC drive, the printer or the command interface.
 - **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
 
 All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A50T FPGA.
