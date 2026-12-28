@@ -31,6 +31,7 @@
 #include "product.h"
 #include "dump_hex.h"
 #include "c64.h"
+#include "c64_try_stop.h"
 #include "u64.h"
 #include "c64_crt.h"
 #include "flash.h"
@@ -542,6 +543,29 @@ void C64::stop(bool do_raster)
             printf("Internal error. Should be one of the cases.\n");
         }
     }
+}
+
+namespace {
+struct StopRegisters {
+    void condition(bool rwseq) { C64_STOP_MODE = rwseq ? STOP_COND_RWSEQ : STOP_COND_FORCE; }
+    void request(bool on) { C64_STOP = on ? 1 : 0; }
+    bool requested(void) { return (C64_STOP & 1) != 0; }
+    bool stopped(void) { return (C64_STOP & C64_HAS_STOPPED) != 0; }
+    void start_ms(void) { ioWrite8(ITU_TIMER, 200); }
+    bool ms_over(void) { return !ioRead8(ITU_TIMER); }
+};
+}
+
+// stop(false) with a limit, for a caller that suspended the scheduler. False: nothing is stopped.
+bool C64::try_stop(void)
+{
+    StopRegisters registers;
+    raster = 0;
+    raster_hi = 0;
+    vic_irq_en = 0;
+    vic_irq = 0;
+    stop_mode = try_stop_c64(registers);
+    return stop_mode != 0;
 }
 
 void C64::resume(void)

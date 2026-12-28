@@ -60,6 +60,10 @@ class C64_Subsys : public SubSystem, ObjectWithMenu
     int  dma_load_buffer(uint8_t prg_buffer, uint8_t run_mode, uint16_t reloc=0);
     int  dma_load_raw(File *f);
     int  dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, bool drive_idle = false);
+#if U64
+    enum t_piece { PIECE_DONE, PIECE_NOT_NOW, PIECE_ALREADY_STOPPED };
+    t_piece dma_read_piece(uint8_t *buffer, volatile uint8_t *src, int length);
+#endif
 
     int  load_file_dma(File *f, uint16_t reloc);
     int  load_buffer_dma(const uint8_t *buffer, const int bufferSize, uint16_t reloc);

@@ -606,6 +606,25 @@ static void dma_read_let_run(void)
     while (ioRead8(ITU_TIMER) > 200 - DMA_READ_RUN_STEPS)
         ;
 }
+
+// One stop of a running machine, with the bytes that are copied in it. No other task may run
+// between the stop and the release: it would make the stop longer, or be the menu taking the
+// machine in the middle. PIECE_NOT_NOW: the stop did not come, try again after a delay.
+C64_Subsys::t_piece C64_Subsys :: dma_read_piece(uint8_t *buffer, volatile uint8_t *src, int length)
+{
+    t_piece result = PIECE_ALREADY_STOPPED;
+    vTaskSuspendAll();
+    if (!c64->is_stopped()) {
+        result = PIECE_NOT_NOW;
+        if (c64->try_stop()) {
+            memcpy(buffer, (void *)src, length);
+            c64->resume();
+            result = PIECE_DONE;
+        }
+    }
+    xTaskResumeAll();
+    return result;
+}
 #endif
 
 // A drive that has its motor on is working on a disk. The disk turns on while a stop holds
@@ -634,6 +653,16 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
         c64->client->release_host(); // disconnect from user interface
         c64->release_ownership();
     }
+    bool in_pieces = false;
+#if U64
+    if (rw && !c64->isFrozen && !c64->is_stopped()) {
+        // An empty piece first, which waits until the machine can be stopped.
+        while (dma_read_piece(buffer, (volatile uint8_t *)(C64_MEMORY_BASE + offset), 0) == PIECE_NOT_NOW) {
+            vTaskDelay(1);
+        }
+        in_pieces = true;
+    } else
+#endif
     if(!c64->is_stopped()) {
         c64->stop(false);
         i_stopped_it = true;
@@ -648,16 +677,12 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
         volatile uint8_t *dest = (volatile uint8_t *)(C64_MEMORY_BASE + offset);
 
 #if U64
-        if (rw && i_stopped_it) {
+        if (in_pieces) {
             // A running machine is held for about 1 us per byte copied plus the stop itself, and
             // a C64 that is held for more than some 100 us while it talks to a disk drive misses
             // bits or takes the silence for the end of the file. So a read of a running machine
             // goes in pieces, each a stop of its own, with the CPU running in between. The
             // bytes are then not from one moment; machine:pause before the read gives that.
-            // The stop above showed that the machine can be stopped; stop() does not return
-            // otherwise, and below it runs with the scheduler suspended.
-            c64->resume();
-            i_stopped_it = false;
             int done = 0;
             while (done < length) {
                 if (drive_idle && a_drive_works()) {
@@ -668,18 +693,13 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
                 if (n > DMA_READ_PIECE) {
                     n = DMA_READ_PIECE;
                 }
-                // No other task may run between the stop and the release: it would make the
-                // stop longer, or be the menu taking the machine in the middle.
-                vTaskSuspendAll();
-                bool running = !c64->is_stopped();
-                if (running) {
-                    c64->stop(false);
-                    memcpy(buffer + done, (void *)(dest + done), n);
-                    c64->resume();
-                }
-                xTaskResumeAll();
-                if (!running) {
+                t_piece piece = dma_read_piece(buffer + done, dest + done, n);
+                if (piece == PIECE_ALREADY_STOPPED) {
                     break;
+                }
+                if (piece == PIECE_NOT_NOW) {
+                    vTaskDelay(1);
+                    continue;
                 }
                 done += n;
                 if (done < length) {
