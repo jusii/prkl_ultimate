@@ -429,8 +429,11 @@ _wait1
             # Acknowledge the EOI. The serial bus timing table asks for 80 us (Tei) from an external
             # listener. The C64's KERNAL looks at DATA every 27 cycles, or up to 70 with a badline in
             # between. 70 us are 69 cycles on PAL: it could miss the pulse and wait for it forever.
+            # A readmem of this version stops the C64 for every 16 bytes, for up to 160 us at worst,
+            # and 80 us are then too short as well. The table sets no upper limit, and a KERNAL or
+            # a disk drive that talks waits for the end of the pulse without a timeout.
             SET DATA=0
-            WAIT FOR 80 us
+            WAIT FOR 250 us
             SET DATA=1
             WAIT UNTIL CLK=0 FOR 1000 us
             IF TIMEOUT THEN _error
