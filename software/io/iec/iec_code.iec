@@ -453,9 +453,11 @@ _wait1
             # Acknowledge the EOI. The serial bus timing table asks for 80 us (Tei) from an external
             # listener. The C64's KERNAL looks at DATA every 27 cycles, or up to 70 with a badline in
             # between. 70 us are 69 cycles on PAL: it could miss the pulse and wait for it forever.
-            # A memory write, and a read with mode=stop, stop the C64 on top of that, for about 75 us and 1 us
-            # per byte. 250 us outlast a stop of up to about 100 bytes, not a longer one. The table sets no upper
-            # limit, and a KERNAL or a disk drive that talks waits for the end of the pulse without a timeout.
+            # A memory write, and a read with mode=stop, stop the C64 on top of that, for about 12 us and 1 us
+            # per byte: 28 us for 16 bytes, 145 us for 128. 250 us cover that, but not 256 bytes or more. They
+            # also don't cover a short stop that lasts longer than it should: about one in 400 did on an idle
+            # C64, up to 536 us, and then it can still wait forever. The table sets no upper limit, and a
+            # KERNAL or a disk drive that talks waits for the end of the pulse without a timeout.
             SET DATA=0
             WAIT FOR 250 us
             SET DATA=1
