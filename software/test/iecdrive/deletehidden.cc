@@ -29,6 +29,24 @@ void execute_suite14(FileManager *fm)
     }
     REQUIRE(fm->set_attributes("/Fat/mac/Games/desktop.ini", AM_HID | AM_SYS, AM_HID | AM_SYS) == FR_OK);
 
+    // A move to another drive is a copy and a delete, so its copy takes the hidden files along.
+    // A plain copy leaves them out.
+    REQUIRE(fm->create_dir("/Temp/plain") == FR_OK);
+    REQUIRE(fm->create_dir("/Temp/moved") == FR_OK);
+    REQUIRE(fm->fcopy("/Fat", "mac", "/Temp/plain", "mac", false) == FR_OK);
+    REQUIRE(fm->fcopy("/Fat", "mac", "/Temp/moved", "mac", false, true) == FR_OK);
+    for (unsigned i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        if (strncmp(files[i], "/Fat/mac/", 9)) {
+            continue;
+        }
+        FileInfo copied(INFO_SIZE);
+        char path[80];
+        sprintf(path, "/Temp/moved/%s", files[i] + 5);
+        REQUIRE(fm->fstat(path, copied) == FR_OK);
+        sprintf(path, "/Temp/plain/%s", files[i] + 5);
+        REQUIRE((fm->fstat(path, copied) == FR_OK) == !strcmp(files[i], "/Fat/mac/Game.prg"));
+    }
+
     Path *p = fm->get_new_path("deletehidden");
     p->cd("/Fat");
     FRESULT res = fm->delete_recursive(p, "mac");
@@ -46,6 +64,9 @@ void execute_suite14(FileManager *fm)
     REQUIRE(list.get_elements() == 0);
     p->cd("..");
     REQUIRE(fm->delete_recursive(p, "keep") == FR_OK);
+    p->cd("/Temp");
+    REQUIRE(fm->delete_recursive(p, "plain") == FR_OK);
+    REQUIRE(fm->delete_recursive(p, "moved") == FR_OK);
     fm->release_path(p);
     printf("[%s] passed\n", testname);
 }
