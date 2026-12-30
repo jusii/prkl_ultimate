@@ -1,5 +1,6 @@
-# Lists every full stable release of this repository in the MultiCore core registry (F5 on the board).
-# A pre-release, and a version of the next line (ends in nN), is left out.
+# Lists every full release of this repository in the MultiCore core registry (F5 on the board). A pre-release is left out.
+# A version of the next line (ends in nN) goes to the entry prkl-next, which the board shows only with its test entries.
+# A release of the next line is tagged on a branch without this file: start this workflow by hand for it.
 name: registry
 on:
   release:
@@ -9,17 +10,23 @@ on:
       tag:
         description: "Tag of the published release"
         required: true
+      dry_run:
+        description: "Write the entry as an artifact and open nothing"
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   registry:
-    if: ${{ (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease) && !contains(inputs.tag || github.event.release.tag_name, 'n') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
     permissions:
       contents: read
     uses: trx64-mc/registry/.github/workflows/publish-entry.yml@3035b01ec070be3135ce9b50e6f992dd52f7ee98
     with:
       release: ${{ inputs.tag || github.event.release.tag_name }}
-      patch-id: prkl
+      patch-id: ${{ contains(inputs.tag || github.event.release.tag_name, 'n') && 'prkl-next' || 'prkl' }}
       maintained: prkl
+      listed: prkl-next=test
+      dry-run: ${{ inputs.dry_run || false }}
     secrets:
       REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
       REGISTRY_SSH_KEY: ${{ secrets.REGISTRY_SSH_KEY }}
