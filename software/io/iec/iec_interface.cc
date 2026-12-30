@@ -32,7 +32,7 @@ IecInterface :: IecInterface()
     gate_value = CTRL_JIFFY_HELD;
     gate_holds = 0;
     gate_opened = gate_closed = 0;
-    rx_handled = 0;
+    holds_begun = holds_seen = 0;
     rx_busy = false;
 
     get_patch_locations();
@@ -146,7 +146,7 @@ void IecInterface :: configure(void)
 {
     HW_IEC_RESET_ENABLE = 0;
     enable = false;
-    jiffy_listen = jiffy_held = jiffy_talk = talking_now = false;
+    jiffy_listen = jiffy_held = jiffy_talk = talking_now = normal_host = false;
     for(int i=0; i < MAX_SLOTS; i++) {
         uint8_t addr = 0x1f;
         if (slaves[i]) {
@@ -171,10 +171,11 @@ void IecInterface :: configure(void)
 // task stops filling the fifo, see task().
 //
 // While a JiffyDOS transfer runs, everything the processor has told must have been handled. Without
-// one, only what it had told when the gate closed, up to 'handled' = rx_handled, as that may hold the
-// start of a transfer. Not more: a printer or a normal SAVE keeps the fifo filled, and a JiffyDOS
-// transfer that starts later finds the gate closed.
-bool IecInterface :: host_can_be_stopped(uint16_t handled)
+// one, the fifo may hold the start of a transfer when the gate closes. So it must have been empty
+// once since then, which the task tells with 'holds_seen'. A host that sent its last bytes without
+// JiffyDOS does not start such a transfer. It is not waited for longer than a tick, because a
+// normal SAVE or a printer keeps the fifo filled while the task writes to a disk.
+bool IecInterface :: host_can_be_stopped(uint16_t hold, uint32_t closed)
 {
     vTaskSuspendAll();
     bool ok;
@@ -182,8 +183,8 @@ bool IecInterface :: host_can_be_stopped(uint16_t handled)
         ok = (HW_IEC_RX_FIFO_STATUS & IEC_FIFO_EMPTY) && !in_pass && (!jiffy_listen || jiffy_held) &&
             (!jiffy_talk || (HW_IEC_TX_FIFO_STATUS & IEC_FIFO_EMPTY));
     } else {
-        int16_t more = int16_t(rx_handled - handled);
-        ok = (more > 0) || (!more && !rx_busy);
+        ok = ((HW_IEC_RX_FIFO_STATUS & IEC_FIFO_EMPTY) && !rx_busy) || (int16_t(holds_seen - hold) >= 0) ||
+            (normal_host && ((uint32_t)xTaskGetTickCount() - closed >= 2));
     }
     xTaskResumeAll();
     return ok;
@@ -214,12 +215,13 @@ void IecInterface :: hold_jiffy_host(void)
         iec_if->jiffy_held = false;
         HW_IEC_RAM(iec_if->gate_loc) = iec_if->gate_value;
     }
-    uint16_t handled = iec_if->rx_handled + (uint16_t(HW_IEC_UP_FIFO_COUNT_LO) | (uint16_t(HW_IEC_UP_FIFO_COUNT_HI) << 8));
+    uint16_t hold = ++iec_if->holds_begun;
+    uint32_t closed = xTaskGetTickCount();
     xTaskResumeAll();
     // The fifo is empty before its last byte and the end of the block are out: two ticks more.
     int more = 2;
     for (int i = 0; iec_if->enable && (i < JIFFY_HOLD_TICKS); i++) {
-        if (!iec_if->host_can_be_stopped(handled)) {
+        if (!iec_if->host_can_be_stopped(hold, closed)) {
             more = 2;
         } else if (!iec_if->jiffy_talk || !more--) {
             break;
@@ -329,8 +331,10 @@ void IecInterface :: task()
         in_pass = true;
         uint8_t a;
         for (int loopcnt = 0; loopcnt < 500; loopcnt++) {
+            uint16_t begun = holds_begun; // read first: a hold that begins after the look at the fifo does not count
             a = HW_IEC_RX_FIFO_STATUS;
             if (a & IEC_FIFO_EMPTY) {
+                holds_seen = begun;
                 break;
             }
 
@@ -344,6 +348,7 @@ void IecInterface :: task()
                         DBGIEC(".RTS.");
                         jiffy_load = (data == CTRL_JIFFYLOAD);
                         jiffy_talk = jiffy_talk || jiffy_load;
+                        normal_host = normal_host && !jiffy_load;
                         if (addressed_slave) {
                             addressed_slave->talk();
                             HW_IEC_TX_FIFO_RELEASE = 1;
@@ -364,10 +369,12 @@ void IecInterface :: task()
 
                     case CTRL_JIFFY_LISTEN:
                         jiffy_listen = true;
+                        normal_host = false;
                         break;
 
                     case CTRL_JIFFY_TALK:
                         jiffy_talk = true;
+                        normal_host = false;
                         break;
 
                     case CTRL_ATN_BEGIN:
@@ -433,12 +440,12 @@ void IecInterface :: task()
                     }
                 } else {
                     DBGIECV(".%b.", data);
+                    normal_host = !jiffy_listen;
                     if (addressed_slave) {
                         addressed_slave->push_data(data);
                     }
                 }
             }
-            rx_handled++;
             rx_busy = false;
         }
 

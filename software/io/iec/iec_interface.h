@@ -187,9 +187,11 @@ class IecInterface
     int  gate_holds;
     uint32_t gate_opened;
     uint32_t gate_closed;
-    volatile uint16_t rx_handled; // counts what the task has taken from the fifo and handled
-    volatile bool rx_busy;        // it is handling one
-    bool host_can_be_stopped(uint16_t handled);
+    volatile uint16_t holds_begun; // counts the times the gate was closed
+    volatile uint16_t holds_seen;  // holds_begun when the task last found the fifo empty, with all handled
+    volatile bool rx_busy;         // the task is handling what it took from the fifo
+    volatile bool normal_host;     // the last bytes came without JiffyDOS
+    bool host_can_be_stopped(uint16_t hold, uint32_t closed);
     bool jiffy_host_runs(void) { return jiffy_listen || (jiffy_talk && talking_now); }
 
     void get_patch_locations(void);
