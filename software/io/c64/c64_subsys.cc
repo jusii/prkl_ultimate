@@ -11,6 +11,7 @@
 #include "pattern.h"
 #include "c64_crt.h"
 #include "c64_subsys.h"
+#include "iec_jiffy_hold.h"
 #include <ctype.h>
 #include "init_function.h"
 #include "userinterface.h"
@@ -821,6 +822,18 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
         printf("readmem: UCI reply pending, stopping the C64 for the read.\n");
         // The whole range is read again, stopped, so that it is one copy. A register that changes
         // when read, e.g. $DC0D or $D01E, may already have been read and cleared by the loop.
+    }
+    // A JiffyDOS host that sends to the SoftIEC drive waits between two bytes until the stop is over.
+    // Only a stop needs it: the live read above does not stop the 6510.
+    struct JiffyHold {
+        bool on;
+        JiffyHold(bool on) : on(on) { if (on) iec_hold_jiffy_host(); }
+        ~JiffyHold() { if (on) iec_release_jiffy_host(); }
+    } jiffy_hold(!c64->isFrozen && !c64->is_stopped());
+    // JiffyDOS is negotiated while a device is addressed, with a pulse that a stopped C64 can miss.
+    // That is over soon; a program that holds ATN for long is not waited for.
+    for (int addressing = 0; jiffy_hold.on && iec_is_addressing() && (addressing < 3); addressing++) {
+        vTaskDelay(1);
     }
 #endif
     if(!c64->is_stopped()) {
