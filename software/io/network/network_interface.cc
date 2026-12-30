@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include "lwip/dhcp.h"
 #include "lwip/dns.h"
+#include "lwip/priv/tcp_priv.h"
 #include "lwip/apps/mdns.h"
 #include "filemanager.h"
 
@@ -150,6 +151,7 @@ NetworkInterface :: NetworkInterface(void *driver,
     this->driver_free_function = free;
 	this->driver_output_function = out;
 	if_up = false;
+	rx_buffers = 0;
 	for(int i=0;i<PBUF_FIFO_SIZE-1;i++) {
 		pbuf_fifo.push(&pbuf_array[i]);
 	}
@@ -373,6 +375,37 @@ void NetworkInterface :: link_down()
 void NetworkInterface :: set_mac_address(uint8_t *mac)
 {
 	memcpy((void *)mac_address, (const void *)mac, 6);
+}
+
+// How many frames that came out of order a connection may keep, of which it holds 'own' now. With all
+// receive buffers taken by such frames, nothing else gets in, not even the one that is waited for.
+#define OOSEQ_KEEP_FREE 8
+
+int NetworkInterface :: ooseq_limit(int own)
+{
+	if (rx_buffers == RX_COPIED) {
+		return TCP_OOSEQ_MAX_PBUFS;
+	}
+	if (!rx_buffers) {
+		return 3;
+	}
+	int held = (PBUF_FIFO_SIZE - 1) - pbuf_fifo.get_count();
+	int limit = rx_buffers - held + own - OOSEQ_KEEP_FREE;
+	return (limit < 0) ? 0 : (limit > TCP_OOSEQ_MAX_PBUFS) ? TCP_OOSEQ_MAX_PBUFS : limit;
+}
+
+// Called by lwIP while it handles a segment of this connection
+extern "C" unsigned short tcp_ooseq_limit(const struct tcp_pcb *pcb)
+{
+	struct netif *net = ip_current_input_netif();
+	if (!net || !net->state) {
+		return 3;
+	}
+	int own = 0;
+	for (struct tcp_seg *seg = pcb->ooseq; seg; seg = seg->next) {
+		own += pbuf_clen(seg->p);
+	}
+	return ((NetworkInterface *)net->state)->ooseq_limit(own);
 }
 
 void NetworkInterface :: free_pbuf(struct pbuf *pbuf)
