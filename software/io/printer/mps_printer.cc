@@ -1800,11 +1800,17 @@ MpsPrinter::Char(uint16_t c)
 ************************************************************************/
 
 #ifndef NOT_ULTIMATE
+// for the keyboard's power LED: the FPGA register cannot be read back
+volatile uint8_t led_printer_busy = 0, led_printer_seen = 0;
+
 void
 MpsPrinter::ActivityLedOn(void)
 {
     if (activity == 0)
+    {
         ioWrite8(ITU_PRINTER_BUSY, 1);
+        led_printer_busy = led_printer_seen = 1;
+    }
 
     activity++;
 }
@@ -1836,7 +1842,10 @@ MpsPrinter::ActivityLedOff(void)
         activity--;
 
         if (activity == 0)
+        {
             ioWrite8(ITU_PRINTER_BUSY, 0);
+            led_printer_busy = 0;
+        }
     }
 }
 #endif

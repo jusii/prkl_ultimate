@@ -824,6 +824,17 @@ DSTATUS UsbScsi :: status(void)
     return RES_OK;
 }
 
+// for the keyboard's power LED: the FPGA register cannot be read back
+volatile uint8_t led_usb_busy = 0, led_usb_seen = 0;
+static void usb_busy_led(uint8_t busy)
+{
+    ioWrite8(ITU_USB_BUSY, busy);
+    led_usb_busy = busy;
+    if (busy) {
+        led_usb_seen = 1;
+    }
+}
+
 DRESULT UsbScsi :: read(uint8_t *buf, uint32_t sector, int num_sectors)
 {
     if(!initialized)
@@ -840,19 +851,19 @@ DRESULT UsbScsi :: read(uint8_t *buf, uint32_t sector, int num_sectors)
     
     int len, stat_len;
 
-    ioWrite8(ITU_USB_BUSY, 1);
+    usb_busy_led(1);
 
     ST_DWORD_BE(&read_10_command[2], sector);
         
 	int result = driver->exec_command(lun, 10, false, read_10_command, block_size*num_sectors, buf, false);
 	if (result != block_size*num_sectors) {
-		ioWrite8(ITU_USB_BUSY, 0);
+		usb_busy_led(0);
 		printf("USB READ ERROR: Sector %d. Return: %d\n", sector, result);
 		set_state(e_device_failed);
 		return RES_ERROR;
 	}
 
-	ioWrite8(ITU_USB_BUSY, 0);
+	usb_busy_led(0);
     return RES_OK;
 }
 
@@ -870,7 +881,7 @@ DRESULT UsbScsi :: write(const uint8_t *buf, uint32_t sector, int num_sectors)
     
     int len, stat_len;
 
-    ioWrite8(ITU_USB_BUSY, 1);
+    usb_busy_led(1);
 
     //printf("USB: Writing %d sectors from %d.\n", num_sectors, sector);
 	ST_DWORD_BE(&write_10_command[2], sector);
@@ -878,11 +889,11 @@ DRESULT UsbScsi :: write(const uint8_t *buf, uint32_t sector, int num_sectors)
 	len = driver->exec_command(lun, 10, true, write_10_command, block_size*num_sectors, (uint8_t *)buf, false);
 	if(len != block_size*num_sectors) {
 		printf("Error %d.\n", len);
-		ioWrite8(ITU_USB_BUSY, 0);
+		usb_busy_led(0);
 		set_state(e_device_failed);
 		return RES_ERROR;
 	}
-	ioWrite8(ITU_USB_BUSY, 0);
+	usb_busy_led(0);
     return RES_OK;
 }
 
