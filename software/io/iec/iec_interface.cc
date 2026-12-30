@@ -27,6 +27,13 @@ IecInterface :: IecInterface()
         slaves[i] = NULL;
     }
     available_slots = 0;
+    gate_loc = -1;
+    in_pass = jiffy_listen = jiffy_held = jiffy_talk = talking_now = false;
+    gate_value = CTRL_JIFFY_HELD;
+    gate_holds = 0;
+    gate_opened = gate_closed = 0;
+    rx_handled = 0;
+    rx_busy = false;
 
     get_patch_locations();
     program_processor();
@@ -95,6 +102,13 @@ void IecInterface :: get_patch_locations(void)
     }
 
     for(int i=0; i<size; i+=4) {
+        // LOAD JIFFY_GATE_OPEN
+        if ((src[i] == JIFFY_GATE_OPEN) && !(src[i+2] & 0xF0) && !(src[i+3] & 0x3F)) {
+            gate_loc = i;
+        }
+    }
+
+    for(int i=0; i<size; i+=4) {
         // Each instruction is a 32 bit word 
         uint32_t word_read = (src[i] | src[i+1]<<8 | src[i+2]<<16 | src[i+3]<<24);
 
@@ -132,6 +146,7 @@ void IecInterface :: configure(void)
 {
     HW_IEC_RESET_ENABLE = 0;
     enable = false;
+    jiffy_listen = jiffy_held = jiffy_talk = talking_now = false;
     for(int i=0; i < MAX_SLOTS; i++) {
         uint8_t addr = 0x1f;
         if (slaves[i]) {
@@ -146,6 +161,112 @@ void IecInterface :: configure(void)
         HW_IEC_RESET_ENABLE = 1;
     }
 }
+
+// A JiffyDOS host sends the bits of a byte at fixed times, about 95 us from the moment the drive
+// is ready. A C64 that is stopped in that time sends them late and the drive reads a wrong byte or
+// a wrong end. Between two bytes it waits for the drive without a limit. So the drive's
+// processor is told to keep the host waiting there, and says when it does.
+// In the other direction the drive sends the bits of a byte at fixed times. When its fifo runs
+// empty it ends the block, and the host waits for the next one without a limit. So there the
+// task stops filling the fifo, see task().
+//
+// While a JiffyDOS transfer runs, everything the processor has told must have been handled. Without
+// one, only what it had told when the gate closed, up to 'handled' = rx_handled, as that may hold the
+// start of a transfer. Not more: a printer or a normal SAVE keeps the fifo filled, and a JiffyDOS
+// transfer that starts later finds the gate closed.
+bool IecInterface :: host_can_be_stopped(uint16_t handled)
+{
+    vTaskSuspendAll();
+    bool ok;
+    if (jiffy_listen || jiffy_talk) {
+        ok = (HW_IEC_RX_FIFO_STATUS & IEC_FIFO_EMPTY) && !in_pass && (!jiffy_listen || jiffy_held) &&
+            (!jiffy_talk || (HW_IEC_TX_FIFO_STATUS & IEC_FIFO_EMPTY));
+    } else {
+        int16_t more = int16_t(rx_handled - handled);
+        ok = (more > 0) || (!more && !rx_busy);
+    }
+    xTaskResumeAll();
+    return ok;
+}
+
+// The host that does not send is not waited for longer than this, in ticks (200 ms).
+#define JIFFY_HOLD_TICKS 40
+// A host that is sending gets at least this long between two holds, in ticks (20 ms), or reads
+// that follow each other at once would leave it a few bytes each time.
+#define JIFFY_RUN_TICKS 4
+// How long one hold lasts before a host that waits gets its turn, in ticks (20 ms).
+#define JIFFY_TURN_TICKS 4
+
+void IecInterface :: hold_jiffy_host(void)
+{
+    if (!iec_if || (iec_if->gate_loc < 0)) {
+        return;
+    }
+    for (int i = 0; iec_if->jiffy_host_runs() && (i < JIFFY_HOLD_TICKS) &&
+            (iec_if->gate_holds || ((uint32_t)xTaskGetTickCount() - iec_if->gate_opened < JIFFY_RUN_TICKS)); i++) {
+        vTaskDelay(1);
+    }
+    vTaskSuspendAll();
+    if (!iec_if->gate_holds++) {
+        // Another value each time, so that a late answer to the hold before this one is not
+        // taken for the answer to this one.
+        iec_if->gate_value = CTRL_JIFFY_HELD | ((iec_if->gate_value + 1) & 0x0F);
+        iec_if->jiffy_held = false;
+        HW_IEC_RAM(iec_if->gate_loc) = iec_if->gate_value;
+    }
+    uint16_t handled = iec_if->rx_handled + (uint16_t(HW_IEC_UP_FIFO_COUNT_LO) | (uint16_t(HW_IEC_UP_FIFO_COUNT_HI) << 8));
+    xTaskResumeAll();
+    // The fifo is empty before its last byte and the end of the block are out: two ticks more.
+    int more = 2;
+    for (int i = 0; iec_if->enable && (i < JIFFY_HOLD_TICKS); i++) {
+        if (!iec_if->host_can_be_stopped(handled)) {
+            more = 2;
+        } else if (!iec_if->jiffy_talk || !more--) {
+            break;
+        }
+        vTaskDelay(1);
+    }
+    iec_if->gate_closed = xTaskGetTickCount(); // the turns count from here
+}
+
+void IecInterface :: release_jiffy_host(void)
+{
+    if (!iec_if || (iec_if->gate_loc < 0)) {
+        return;
+    }
+    vTaskSuspendAll();
+    if (iec_if->gate_holds && !--iec_if->gate_holds) {
+        HW_IEC_RAM(iec_if->gate_loc) = JIFFY_GATE_OPEN;
+        iec_if->jiffy_held = false;
+        iec_if->gate_opened = xTaskGetTickCount();
+    }
+    xTaskResumeAll();
+    if (iec_if->jiffy_talk && iec_if->talking_now) {
+        iec_closure_t wake = { NULL, NULL, NULL }; // the task fills the fifo again at once
+        xQueueSend(iec_if->queueToIec, &wake, 0);
+    }
+}
+
+void IecInterface :: jiffy_host_turn(void)
+{
+    // Only for a host that stands at the gate: one that is silent has nothing to send.
+    if (iec_if && (iec_if->jiffy_held || (iec_if->jiffy_talk && iec_if->talking_now)) &&
+            ((uint32_t)xTaskGetTickCount() - iec_if->gate_closed >= JIFFY_TURN_TICKS)) {
+        release_jiffy_host();
+        hold_jiffy_host();
+    }
+}
+
+bool IecInterface :: is_addressing(void)
+{
+    return iec_if && iec_if->enable &&
+            (iec_if->atn || ((HW_IEC_RX_FIFO_STATUS & (IEC_FIFO_EMPTY | IEC_FIFO_CTRL)) == IEC_FIFO_CTRL));
+}
+
+void iec_hold_jiffy_host(void)    { IecInterface :: hold_jiffy_host(); }
+void iec_release_jiffy_host(void) { IecInterface :: release_jiffy_host(); }
+void iec_jiffy_host_turn(void)    { IecInterface :: jiffy_host_turn(); }
+bool iec_is_addressing(void)      { return IecInterface :: is_addressing(); }
 
 // Writes one slave's device number into the processor, for a number that changes
 // while the drive is in use (U0>). Unlike configure(), the processor is not held
@@ -205,6 +326,7 @@ void IecInterface :: task()
             }
         }
 
+        in_pass = true;
         uint8_t a;
         for (int loopcnt = 0; loopcnt < 500; loopcnt++) {
             a = HW_IEC_RX_FIFO_STATUS;
@@ -212,6 +334,7 @@ void IecInterface :: task()
                 break;
             }
 
+            rx_busy = true;
             data = HW_IEC_RX_DATA;
 
             if(a & IEC_FIFO_CTRL) {
@@ -220,6 +343,7 @@ void IecInterface :: task()
                     case CTRL_JIFFYLOAD:
                         DBGIEC(".RTS.");
                         jiffy_load = (data == CTRL_JIFFYLOAD);
+                        jiffy_talk = jiffy_talk || jiffy_load;
                         if (addressed_slave) {
                             addressed_slave->talk();
                             HW_IEC_TX_FIFO_RELEASE = 1;
@@ -235,10 +359,20 @@ void IecInterface :: task()
                             addressed_slave->push_ctrl(SLAVE_CMD_EOI);
                         }
                         addressed_slave = NULL;
+                        jiffy_listen = jiffy_held = false;
+                        break;
+
+                    case CTRL_JIFFY_LISTEN:
+                        jiffy_listen = true;
+                        break;
+
+                    case CTRL_JIFFY_TALK:
+                        jiffy_talk = true;
                         break;
 
                     case CTRL_ATN_BEGIN:
                         DBGIEC("\n[ATN.");
+                        jiffy_listen = jiffy_held = jiffy_talk = false;
                         atn = true;
                         talking = false;
                         break;
@@ -280,6 +414,9 @@ void IecInterface :: task()
                         break;
 
                     default:
+                        if (gate_holds && (data == gate_value)) {
+                            jiffy_held = true;
+                        }
                         DBGIECV(".<%b>.", data);
                         break;
                 }
@@ -300,6 +437,8 @@ void IecInterface :: task()
                     }
                 }
             }
+            rx_handled++;
+            rx_busy = false;
         }
 
         t_channel_retval st;
@@ -307,6 +446,9 @@ void IecInterface :: task()
         jiffy_transfer = 0;
         if(talking) {
             while(1) {
+                if (jiffy_talk && gate_holds) {
+                    break; // somebody is going to stop the C64: let the fifo run empty
+                }
                 if (jiffy_load) {
                     // Spin while the fifo is full, which does not last while the host takes
                     // the bytes. A host that stops taking them must not hold this task, and
@@ -365,6 +507,9 @@ void IecInterface :: task()
                 jiffy_load = false;
             }
         }
+
+        talking_now = talking;
+        in_pass = false;
 
         for (int i = MAX_SLOTS - 1; i >= 0; i--) {
             if (locked[i]) {
