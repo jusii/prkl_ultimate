@@ -136,6 +136,7 @@ public:
     enum { RX_COPIED = -1 };
     void set_rx_buffers(int n) { rx_buffers = n; }
     int ooseq_limit(int own);
+    int window_total(void);
 
     // from ConfigurableObject
     virtual void effectuate_settings(void);
