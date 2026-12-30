@@ -7,7 +7,7 @@ prkl is a fork of [Spiffy_Ultimate](https://github.com/spiffycrew/Spiffy_Ultimat
 
 This branch, `prkl-next`, is the next line of prkl: stable prkl with Gideon's Ultimate firmware **3.16** and his development after it merged in (`master` up to `09be05fd`, 28 December 2026), 592 commits newer than the code the official firmware 1.2.1 is built on. It is still installed as a patch on top of official 1.2.1 and keeps that firmware's FPGA core and Wi-Fi module firmware. The stable line is the branch [`prkl-1.2.1`](https://github.com/jusii/prkl_ultimate/tree/prkl-1.2.1). The older line on firmware 1.1.0 is the branch `prkl-1.1.0`; it is frozen.
 
-This branch: **`1.2.1s2p25n1`**, prkl `1.2.1s2p25` on that newer base, a pre-release. The stable version is `1.2.1s2p25`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `25`, next build `1`.
+This branch: **`1.2.1s2p25n1`**, prkl `1.2.1s2p25` on that newer base. It is the test line, not the stable release; the stable version is `1.2.1s2p25`. The name reads: official firmware `1.2.1`, Spiffy generation `2`, prkl build `25`, next build `1`.
 
 What the new base brings, what works less well with the core and module of official 1.2.1, and how it was tested is in the release notes on the [Releases page](https://github.com/jusii/prkl_ultimate/releases). The rest of this Readme describes what prkl adds to the firmware, as on the stable branch.
 
@@ -188,7 +188,7 @@ A SoftPatch needs no way back: power off, power on.
 
 [MultiCore](https://github.com/Jondalar/TRX64U-MultiCore) is a boot host for the C64 Ultimate: a boot menu that starts one of several FPGA cores. On a machine with MultiCore installed, prkl is started by MultiCore and not by the patches.
 
-- **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
+- **`Prkl_<version>.txp`** holds the prkl firmware and no FPGA core. The file of this line is named `prkl-next` inside, so MultiCore shows it as `prkl-next <version>` and keeps it apart from stable `prkl`. It names the cores it runs on, the two of official 1.2.1, by their SHA-256, and the Wi-Fi module firmware it expects, 1.14.
 - **Register it once.** Select the file in MultiCore's file browser and press **P**. MultiCore copies it to `/SD/patches/`, so an SD card must be in the slot. From then on the Config menu of every boot menu entry whose core is the one of official 1.2.1 offers the patch: that entry starts with prkl or without. prkl then runs from RAM; the firmware in flash is not written.
 - **The SoftPatch and the FlashPatch do nothing there.** Both show "MultiCore is installed. Start the patch from its Config menu (.txp)." and restart the machine, without announcing a start or a flash write. The FlashPatch would otherwise write over MultiCore's own program. The patches know MultiCore by a record it keeps in flash and by the checksum of its program, which that record names. Once the official updater has put the official firmware back, the checksum no longer matches and both patches work as usual.
 
