@@ -188,6 +188,13 @@ public:
     int  get_effective_iec_address(void);    
     void drive_power(bool on);
     bool get_drive_power();
+    // bit 0: powered, bit 1: powered and the motor runs
+    uint8_t get_led_status(void) {
+        return (registers[C1541_POWER] & 1) ? ((registers[C1541_STATUS] & DRVSTAT_MOTOR) ? 3 : 1) : 0;
+    }
+    // position of the head in half tracks
+    uint8_t get_led_track(void) { return registers[C1541_TRACK] & 0x7F; }
+    uint8_t get_led_side(void) { return registers[C1541_SIDE] & 1; }
     bool is_motor_on();
     t_drive_type get_drive_type() { return current_drive_type; }
     const char *get_drive_type_string();
