@@ -19,7 +19,13 @@
 #endif
 
 #ifndef NUM_RX_BUFFERS
+#if RISCV
+// WiFi: what a connection has received and not read yet stays in these. A few whole windows
+// (TCP_WND) must fit, or a slow reader keeps all other packets out.
+#define NUM_RX_BUFFERS 48
+#else
 #define NUM_RX_BUFFERS 12
+#endif
 #endif
 
 #if (NIOS || RISCV)

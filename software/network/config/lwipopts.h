@@ -612,7 +612,11 @@
  * TCP_WND: The size of a TCP window.  This must be at least 
  * (2 * TCP_MSS) for things to work well
  */
-#define TCP_WND                         (5 * TCP_MSS)
+// A sender may have this much on its way before it hears from us, so a download gets at most this
+// much per round trip: with 5 segments and 150 ms no more than 49 KB/s.
+// The wired port has 32 buffers in all, and unread data stays in them: two full windows must
+// leave some for the others.
+#define TCP_WND                         (12 * TCP_MSS)
 
 /**
  * TCP_MAXRTX: Maximum number of retransmissions of data segments.
@@ -629,7 +633,7 @@
  * Define to 0 if your device is low on memory.
  */
 #define TCP_QUEUE_OOSEQ                 (LWIP_TCP)
-#define TCP_OOSEQ_MAX_PBUFS             3
+#define TCP_OOSEQ_MAX_PBUFS             12
 /**
  * TCP_MSS: TCP Maximum segment size. (default is 128, a *very*
  * conservative default.)
