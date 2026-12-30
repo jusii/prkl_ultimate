@@ -56,6 +56,7 @@ RmiiInterface :: RmiiInterface()
 	tx_pad_buffer = NULL;
     if(getFpgaCapabilities() & CAPAB_ETH_RMII) {
     	netstack = getNetworkStack(this, RmiiInterface_output, RmiiInterface_free_buffer);
+		netstack->set_rx_buffers(NUM_BUFFERS);
 		link_up = false;
 		ram_buffer = new uint8_t[(NUM_BUFFERS * 1536) + 256];
 		ram_base = (uint8_t *) (((uint32_t)ram_buffer + 255) & 0xFFFFFF00);

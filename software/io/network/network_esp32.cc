@@ -55,6 +55,7 @@ struct t_cfg_definition wifi_config[] = {
 NetworkLWIP_WiFi :: NetworkLWIP_WiFi(void *driver, driver_output_function_t out, driver_free_function_t free)
     : NetworkInterface(driver, out, free)
 {
+    set_rx_buffers(RX_COPIED);
 }
 
 NetworkLWIP_WiFi :: ~NetworkLWIP_WiFi()
