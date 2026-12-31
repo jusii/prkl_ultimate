@@ -168,6 +168,9 @@ API_CALL(GET, version, none, NULL, ARRAY( { }))
     resp->json_response(HTTP_OK);
 }
 
+#ifdef LED_FRAME_STATS
+extern volatile uint32_t led_frames, led_frame_kcycles, led_frame_longest, led_frame_gap;
+#endif
 API_DOC(GET, info, none,
     TAG("About")
     SUMMARY("Product and version information")
@@ -213,6 +216,13 @@ API_CALL(GET, info, none, NULL, ARRAY( { }))
         ->add("core_version", core_version)
 #endif
         ->add("hostname", hostname);
+#ifdef LED_FRAME_STATS
+    char led_stats[64]; // frames, thousands of cycles in all, longest frame, longest gap
+    sprintf(led_stats, "%u %u %u %u", (unsigned)led_frames, (unsigned)led_frame_kcycles,
+            (unsigned)led_frame_longest, (unsigned)led_frame_gap);
+    led_frames = led_frame_kcycles = led_frame_longest = led_frame_gap = 0;
+    resp->json->add("led_frames", led_stats);
+#endif
 
     const char *unique_id = networkConfig.cfg->get_string(CFG_NETWORK_UNIQUE_ID);
     if (unique_id && *unique_id) {
