@@ -173,7 +173,7 @@ void IecInterface :: configure(void)
 // While a JiffyDOS transfer runs, everything the processor has told must have been handled. Without
 // one, the fifo may hold the start of a transfer when the gate closes. So it must have been empty
 // once since then, which the task tells with 'holds_seen'. A host that sent its last bytes without
-// JiffyDOS does not start such a transfer. It is not waited for longer than a tick, because a
+// JiffyDOS does not start such a transfer. It is not waited for longer than two ticks, because a
 // normal SAVE or a printer keeps the fifo filled while the task writes to a disk.
 bool IecInterface :: host_can_be_stopped(uint16_t hold, uint32_t closed)
 {
