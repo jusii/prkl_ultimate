@@ -96,6 +96,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **Programs that use the command interface (UCI) run slower while a tool reads memory without a pause.** This comes with the short first stop. In our test they ran at about a third of their normal speed beside constant 4 KB reads, against 60% on `1.2.1s2p24`. The C64 itself is not slower than before. The cause is not known.
 - **JiffyDOS LOADs from the SoftIEC drive wait longer for the C64.** At the start of each part of the file the drive holds its answer for 200 µs. In prkl up to `1.2.1s2p24` and in the source of the official firmware it is 50 µs; a C64 that looked too late took the file for finished and stopped the LOAD early, with no error from the drive. The fix is JC-000's, from Gideon's code (#1130).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
+- **New setting "Lighting Effects"** (keyboard lighting settings, machines with the light board only), "Off" by default. With "Off" the lights are as without it, and this line is all that is new in the menu. "On" changes no light by itself; it adds two choices. "Mode" gets "Effects": pressed keys light up and send out waves, sparks or ink, SID music and the disk drive's head can be shown, and a show can run when no key is pressed for a while. "Power LED" gets "Custom": two outputs with a color each, for drive power, drive activity, USB activity and more. With "C64 Override" on, a C64 program can also set the power LED in "Programmatic"; the program has to open the LED registers itself. If you switch "Lighting Effects" off again, "Effects" counts as "Default" and "Custom" as "Follow lighting" until it is on. The effects are Don Namron's (DonNamron, #5). See [Lighting effects](#lighting-effects).
 
 ---
 
@@ -269,6 +270,24 @@ With the new C64 Screen view open on "Play", 164 test transfers on the 1541, the
 - The bytes of one read of a running C64 are no longer all from the same moment.
 
 All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A50T FPGA.
+
+---
+
+## Lighting effects
+
+Only on machines with the light board. Everything here is by Don Namron ([c64u-led-patch](https://github.com/DonNamron/c64u-led-patch)), made for the official firmware and brought to prkl by them in #5. prkl added the switch, and its own "Green" and "Red" for the power LED stay.
+
+- **What stays the same with "Off":** the lights in every mode, the old settings and what they hold, and the speed of everything else. The firmware file is 42 KB larger and uses 25 KB more memory, and over the REST API the store "Keyboard Lighting" has 22 more settings, also with "Off". If you use a settings file (`.cfg`) or the REST API, "Effects" and "Custom" can be set while the switch is "Off"; they count once it is "On".
+- **What it costs with "On":** the effects are drawn 50 times a second, before all other work. Measured on one machine over the wired network, against the switch "Off":
+
+  | | Off | "On", old mode | Splash | Heaviest set, with constant typing |
+  |---|---|---|---|---|
+  | Short REST answer | 10.9 ms | 10.9 ms | 12.4 ms | 16.4 ms |
+  | FTP upload / download, KB/s | 999 / 1,135 | 990 / 1,135 | 915 / 1,044 | 755 / 853 |
+  | Command interface, commands a second | 1,686 | | 1,537 | 1,236 |
+
+  "Splash" costs its 8 % also when no key is pressed. The heaviest set (Phosphor with radius 17, 8 seconds and SID notes) takes about a quarter of the network speed, and is drawn 40 times a second. A custom power LED costs about 1 %. LOAD and SAVE on drive A and on the SoftIEC drive took the same time in all of them, and programs on the C64 ran at the same speed.
+- **Going back to an older prkl:** a stored "Effects" is shown as "Default" and a stored "Custom" as "Follow lighting" there. If you save the keyboard lighting settings with the older version, the switch and everything chosen for the effects are at their defaults when you come back.
 
 ---
 
@@ -487,6 +506,7 @@ The source tree of the product firmware contained trademarks and logos. Spiffy r
 - **Everyone in [AUTHORS](AUTHORS.txt)** who contributed to the original project, and the authors of the fixes that reached prkl 1.1.0 as backports and are now part of the base: Christian Gleissner, Bart van Leeuwen, WilfredC64.
 - **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu in `1.2.1s2p24`, all taken from Gideon's repository, and found the cause of the hang on the serial bus that `1.2.1s2p25` fixes.
 - **JC-000** wrote the JiffyDOS fix for the SoftIEC drive in `1.2.1s2p25`, also taken from Gideon's repository.
+- **Don Namron** (DonNamron) wrote the light effects and the custom power LED, and their test (#5).
 - **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
 Stay spiffy!
