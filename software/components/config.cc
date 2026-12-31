@@ -622,6 +622,7 @@ ConfigItem :: ConfigItem(ConfigStore *s, t_cfg_definition *d)
     enabled = true;
     detected = false;
     shown = true;
+    held_back = 0;
     reset();
 }
 
@@ -792,7 +793,7 @@ const char *ConfigItem :: get_display_string(char *buffer, int width, int act, i
             sprintf(buf, definition->item_format, value);
             break;
         case CFG_TYPE_ENUM:
-            sprintf(buf, definition->item_format, definition->items[value]);
+            sprintf(buf, definition->item_format, definition->items[valueInUse()]);
             break;
         case CFG_TYPE_STRING:
         case CFG_TYPE_STRFUNC:
@@ -851,12 +852,12 @@ int   ConfigItem :: fetch_possible_settings(IndexedList<ConfigSetting *> &list)
             ret = definition->max - definition->min + 1;
             break;
         case CFG_TYPE_ENUM:
-            for(i=0;i<=definition->max-definition->min;i++) {
+            for(i=0;i<=menuMax()-definition->min;i++) {
                 int v = listedValue(i);
                 sprintf(buf, definition->item_format, definition->items[v]);
                 list.append(new ConfigSetting(v, this, buf));
             }
-            ret = definition->max - definition->min + 1;
+            ret = menuMax() - definition->min + 1;
             break;
         default:
             printf("Item not contextable\n");
@@ -913,7 +914,7 @@ void ConfigItem :: setString(const char *s)
 
 int ConfigItem :: next(int a)
 {
-    int value = getValue();
+    int value = valueInUse();
     int ret = 0;
     if (order && definition->type == CFG_TYPE_ENUM) {
         int n = 1 + definition->max - definition->min;
@@ -924,8 +925,8 @@ int ConfigItem :: next(int a)
         case CFG_TYPE_VALUE:
             value += a;
             // circular
-            while (value > definition->max) {
-                value -= (1 + definition->max - definition->min);
+            while (value > menuMax()) {
+                value -= (1 + menuMax() - definition->min);
             }
             ret = setValue(value);
             break;
@@ -938,7 +939,7 @@ int ConfigItem :: next(int a)
 
 int ConfigItem :: previous(int a)
 {
-    int value = getValue();
+    int value = valueInUse();
     int ret = 0;
     if (order && definition->type == CFG_TYPE_ENUM) {
         int n = 1 + definition->max - definition->min;
@@ -950,7 +951,7 @@ int ConfigItem :: previous(int a)
             value -= a;
             // circular
             while (value < definition->min) {
-                value += (1 + definition->max - definition->min);
+                value += (1 + menuMax() - definition->min);
             }
             ret = setValue(value);
             break;

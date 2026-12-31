@@ -148,6 +148,7 @@ class ConfigItem
 	bool enabled;
     bool detected; // holds what the firmware found; REST and a .cfg file do not set it
     bool shown; // listed on its settings page; a hidden item is still stored and known to the API
+    uint8_t held_back; // so many values at the end of an enum are not offered in the menu now
     int  value;
     const uint8_t *order; // each enum value from min to max once, in list order; NULL lists by value
     char *string;
@@ -182,6 +183,13 @@ public:
     bool holds(const char *valuestr); // whether this text names the value the item has now
     bool isShown(void) { return shown; }
     void setShown(bool s) { shown = s; }
+
+    // Values at the end of an enum that depend on another setting. While held back they are not
+    // offered in the menu, and a stored one counts and shows as the default. It stays stored, and
+    // the API and a .cfg file know all values. Not for an enum with a list order of its own.
+    void holdBack(int last_values) { held_back = (uint8_t)last_values; }
+    int  menuMax(void) { return definition->max - held_back; }
+    int  valueInUse(void) { return (value > menuMax()) ? (int)definition->def : value; }
 
     const char *get_item_altname() { if (altname.length()) { return altname.c_str(); } else { return get_item_name(); } }
     ConfigItem *set_item_altname(const char *n) { altname = n; return this; }

@@ -322,6 +322,31 @@ int main(int argc, char **argv)
     from_one->previous(1);
     check(from_one->getValue() == 3, "- wraps from its minimum to its maximum");
 
+    printf("-- values of an enum that are held back\n");
+    from_one->setValue(3); // Three, the last one; the default is not the last
+    from_one->holdBack(1);
+    int def = (int)from_one->definition->def;
+    check(from_one->getValue() == 3 && from_one->valueInUse() == def,
+          "a stored value that is held back stays stored, and the default counts");
+    char shown_as[48];
+    check(strstr(from_one->get_display_string(shown_as, 38, 0, 0), from_one->definition->items[def]) != NULL,
+          "the menu shows the default for it");
+    IndexedList<ConfigSetting *> fewer(4, NULL);
+    from_one->fetch_possible_settings(fewer);
+    check(fewer.get_elements() == 2 && fewer[1]->setting_index == 2, "the menu does not offer it");
+    MemFile held_out;
+    ConfigIO::S_write_to_file(&held_out);
+    check(contains(held_out.text(), "=Three"), "a .cfg gets the stored value");
+    from_one->holdBack(0);
+    check(from_one->valueInUse() == 3, "it counts again when it is no longer held back");
+    from_one->holdBack(1);
+    from_one->setValue(2);
+    from_one->next(1);
+    check(from_one->getValue() == 1, "+ steps over a value that is held back");
+    from_one->previous(1);
+    check(from_one->getValue() == 2, "and so does -");
+    from_one->holdBack(0);
+
     printf("-- an item that holds what was detected is not set from a file\n");
     ConfigItem *chip = sid->find_item(0x01);
     chip->setValue(1); // 8580 found
