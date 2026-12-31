@@ -11,6 +11,7 @@
 #define BR_EVENT_OUT   1
 #define BR_EVENT_CLOSE 2
 #define BR_EVENT_OPEN  3
+#define BR_EVENT_CHANGED 4 // a setting on the page changed, and with it perhaps what the page lists
 
 class ConfigBrowserState: public TreeBrowserState
 {
@@ -111,7 +112,7 @@ public:
                 }
                 break;
             case CFG_TYPE_ENUM:
-                for (i = 0; i <= item->definition->max - item->definition->min; i++) {
+                for (i = 0; i <= item->menuMax() - item->definition->min; i++) {
                     int v = item->listedValue(i);
                     sprintf(buf, item->definition->item_format, item->definition->items[v]);
                     actions.append(new Action(buf, updateItem, (int)item, v));
@@ -284,10 +285,38 @@ class BrowsableConfigGroup: public Browsable
 {
     ConfigGroup *group;
     const char *alias;
-    IndexedList<Browsable *> children;
+    IndexedList<Browsable *> all;      // one for every item, for as long as the page exists
+    IndexedList<Browsable *> children; // those that are shown now
+
+    // Two menus can have the page open, on the C64 and over Telnet. So nothing is deleted here,
+    // and the list is left alone when it is right.
+    void list_shown(void)
+    {
+        for (int pass = 0; pass < 2; pass++) { // compare, then build
+            int n = 0;
+            bool same = true;
+            for (int i = 0; i < all.get_elements(); i++) {
+                if (!((BrowsableConfigItem *)all[i])->getItem()->isShown()) {
+                    continue;
+                }
+                if (pass) {
+                    children.append(all[i]);
+                } else {
+                    same = same && (children[n] == all[i]);
+                }
+                n++;
+            }
+            if (!pass) {
+                if (same && (n == children.get_elements())) {
+                    return;
+                }
+                children.clear_list();
+            }
+        }
+    }
     public:
     BrowsableConfigGroup(ConfigGroup *g) :
-            children(4, NULL)
+            all(4, NULL), children(4, NULL)
     {
         group = g;
         alias = NULL;
@@ -298,20 +327,21 @@ class BrowsableConfigGroup: public Browsable
     }
     ~BrowsableConfigGroup()
     {
-        for (int i = 0; i < children.get_elements(); i++) {
-            delete children[i];
+        for (int i = 0; i < all.get_elements(); i++) {
+            delete all[i];
         }
     }
 
     IndexedList<Browsable *> *getSubItems(int &error)
     {
-        if (children.get_elements() == 0) {
+        if (all.get_elements() == 0) {
             IndexedList<ConfigItem *> *itemList = group->getConfigItems();
             // store->at_open_config(); FIXME
             for (int i = 0; i < itemList->get_elements(); i++) {
-                children.append(new BrowsableConfigItem((*itemList)[i]));
+                all.append(new BrowsableConfigItem((*itemList)[i]));
             }
         }
+        list_shown();
         return &children;
     }
 
@@ -355,6 +385,9 @@ class BrowsableConfigGroup: public Browsable
                 ConfigStore *s = (*stores)[i];
                 s->at_open_config();
             }
+            break;
+        case BR_EVENT_CHANGED:
+            list_shown();
             break;
         };
     }

@@ -104,7 +104,7 @@ void ConfigBrowserState :: change(void)
 
     switch(it->definition->type) {
         case CFG_TYPE_ENUM:
-            browser->context(it->listPosition(it->getValue()));
+            browser->context(it->listPosition(it->valueInUse()));
             break;
         case CFG_TYPE_STRFUNC:
             browser->context(0);
@@ -142,6 +142,7 @@ void ConfigBrowserState :: increase(void)
         return;
     }
     if (it->next(1)) {
+        node->event(BR_EVENT_CHANGED);
         refresh = true;
     } else {
         update_selected();
@@ -155,6 +156,7 @@ void ConfigBrowserState :: decrease(void)
         return;
     }
     if (it->previous(1)) {
+        node->event(BR_EVENT_CHANGED);
         refresh = true;
     } else {
         update_selected();
@@ -222,6 +224,12 @@ static const char *helptext_exit =
 int ConfigBrowser :: handle_key(int c)
 {
     int ret = 0;
+
+    // A menu elsewhere can make this page shorter; see BrowsableConfigGroup::list_shown()
+    if (state->children->get_elements() && (state->cursor_pos >= state->children->get_elements())) {
+        state->do_refresh();
+        return 0;
+    }
 
     BrowsableConfigRoot *br;
     switch(c) {
