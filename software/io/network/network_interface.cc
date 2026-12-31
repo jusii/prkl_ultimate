@@ -410,10 +410,11 @@ extern "C" unsigned short tcp_ooseq_limit(const struct tcp_pcb *pcb)
 }
 
 // What all connections together may have on the way to this interface, in segments, so that
-// OOSEQ_KEEP_FREE buffers stay free. 0 = no limit, as no buffer is held.
+// OOSEQ_KEEP_FREE buffers stay free. 0 = no limit, as no buffer is held. Negative = not known, then it
+// is what each connection gets, however many there are.
 int NetworkInterface :: window_total(void)
 {
-	return (rx_buffers == RX_COPIED) ? 0 : rx_buffers ? rx_buffers - OOSEQ_KEEP_FREE : WINDOW_UNKNOWN;
+	return (rx_buffers == RX_COPIED) ? 0 : rx_buffers ? rx_buffers - OOSEQ_KEEP_FREE : -WINDOW_UNKNOWN;
 }
 
 // Data that has arrived waits in the receive buffers until the program takes it, and a program that
@@ -497,6 +498,9 @@ extern "C" unsigned int *tcp_share_window(struct tcp_hdr *hdr, const struct tcp_
 	}
 	uint32_t all = total * TCP_MSS;
 	uint32_t share = LWIP_MIN(all / count, (all > promised) ? all - promised : 0);
+	if (total < 0) {
+		share = -total * TCP_MSS;
+	}
 	share = LWIP_MIN(LWIP_MAX(share, WINDOW_LEAST), TCP_WND);
 
 	uint32_t told = (uint32_t)(uintptr_t)TOLD(pcb);
