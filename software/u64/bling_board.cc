@@ -45,17 +45,14 @@ static const char *sidsel[] = { "UltiSID1-A", "UltiSID1-B", "UltiSID1-C", "UltiS
 
 static const char *off_on[] = { "Off", "On" };
 static const char *fx_colors[] = { "Single", "Rainbow" };
-static const char *fx_keys[] = { "Splash (R)", "Supernova (R)", "Water (R)", "Lightning (R)", "Phosphor (R)", "Typing Speed (R)",
-                                 "Ink (R)", "Color Wave (R)", "Squeeze (R)",
-                                 "Matrix Rain", "Falling Blocks", "Fireflies", "Pong", "Snake", "Off" }; // (R): responds to the keys
+static const char *fx_keys[FX_KEY_EFFECTS]; // the names come from the tables in led_effects.h
 static const char *fx_sids[] = { "Off", "RGB", "Neon", "Fire", "Ice", "Main Color" };
 static const char *fx_sid_styles[] = { "Splashes", "Stage Lights", "Music Ink" };
 static const char *fx_surfaces[] = { "Main Color", "Gold", "Copper", "Steel", "Titanium", "Oil Slick" };
 static const char *fx_glows[] = { "Main Color", "Thermal", "Plasma", "Spectrum", "Radar" };
 static const char *fx_persists[] = { "1/2 Second", "1 Second", "2 Seconds", "4 Seconds", "8 Seconds" };
 static const char *fx_styles[] = { "Smooth", "Sharp" };
-static const char *fx_idles[] = { "Off", "Matrix Rain", "Fire", "Snake", "Falling Blocks", "Lightning Storm",
-                                  "Raindrops", "Pong", "Fireflies" };
+static const char *fx_idles[FX_IDLE_SHOWS];
 static const char *fx_idle_times[] = { "10 Seconds", "30 Seconds", "1 Minute", "2 Minutes", "5 Minutes", "10 Minutes" };
 
 static const uint8_t tint_factors[] = { 0, 50, 100, 170 };
@@ -70,7 +67,7 @@ static struct t_cfg_definition cfg_definition[] = {
     { CFG_LED_FIXED_COLOR,      CFG_TYPE_ENUM,  "Fixed Color",                  "%s", fixed_colors, 0, 24, 15  },
     { CFG_LED_FIXED_TINT,       CFG_TYPE_ENUM,  "Color tint",                   "%s", color_tints,  0,  3,  0  },
     { CFG_LED_POWER,            CFG_TYPE_ENUM,  "Power LED",                    "%s", power_leds,   0,  3,  0  },
-    { CFG_FX_KEY,               CFG_TYPE_ENUM,  "Key Effect",                   "%s", fx_keys,      0, 14,  0  },
+    { CFG_FX_KEY,               CFG_TYPE_ENUM,  "Key Effect",                   "%s", fx_keys,      0, FX_KEY_EFFECTS - 1, 0 },
     { CFG_FX_RADIUS,            CFG_TYPE_VALUE, "Effect Radius",                "%d", NULL, FX_RADIUS_MIN, FX_RADIUS_MAX, 4 },
     { CFG_FX_COLORS,            CFG_TYPE_ENUM,  "Effect Colors",                "%s", fx_colors,    0,  1,  0  },
     { CFG_FX_SURFACE,           CFG_TYPE_ENUM,  "Effect Surface",               "%s", fx_surfaces,  0,  5,  0  },
@@ -81,7 +78,7 @@ static struct t_cfg_definition cfg_definition[] = {
     { CFG_FX_TRACKER,           CFG_TYPE_ENUM,  "Effect Drive Tracker",         "%s", pwl_drives,   0,  3,  0  },
     { CFG_FX_TRACKER_COLOR,     CFG_TYPE_ENUM,  "Effect Tracker Color",         "%s", fixed_colors, 0, 24, 24  },
     { CFG_FX_TRACKER_STYLE,     CFG_TYPE_ENUM,  "Effect Tracker Style",         "%s", fx_styles,    0,  1,  0  },
-    { CFG_FX_IDLE,              CFG_TYPE_ENUM,  "Effect Idle Show",             "%s", fx_idles,     0,  8,  0  },
+    { CFG_FX_IDLE,              CFG_TYPE_ENUM,  "Effect Idle Show",             "%s", fx_idles,     0, FX_IDLE_SHOWS - 1,  0 },
     { CFG_FX_IDLE_AFTER,        CFG_TYPE_ENUM,  "Effect Idle Time",             "%s", fx_idle_times, 0, 5,  2  },
     { CFG_PWL_SOURCE1,          CFG_TYPE_ENUM,  "Power LED Output 1",           "%s", pwl_sources,  0, 13,  0  },
     { CFG_PWL_COLOR1,           CFG_TYPE_ENUM,  "Power LED Color 1",            "%s", fixed_colors, 0, 24,  8  },
@@ -229,6 +226,9 @@ BlingBoard :: BlingBoard()
     key_scale = power_scale = ring_scale = 256;
     memset(ring, 0, sizeof(ring));
     fx_heading[0] = fx_heading[1] = fx_heading[2] = NULL;
+
+    for (int i = 0; i < FX_KEY_EFFECTS; i++) fx_keys[i] = KeyEffects::effect_name(i);
+    for (int i = 0; i < FX_IDLE_SHOWS; i++) fx_idles[i] = KeyEffects::show_name(i);
 
     key_queue = xQueueCreate(16, sizeof(uint8_t));
     register_store(0x44524557, "Keyboard Lighting", cfg_definition);
@@ -1388,6 +1388,7 @@ void BlingBoard :: update_effects_menu(void)
     }
     PowerLed :: update_menu(cfg, custom, led_mode == e_led_programmatic);
 
+    // Not in the table of effects: what is greyed out also goes by the SID style, the idle show and the mode
     bool effects = (led_mode == e_led_effects);
     int key_effect = cfg->get_value(CFG_FX_KEY), sid = cfg->get_value(CFG_FX_SID), idle = cfg->get_value(CFG_FX_IDLE);
     bool glows = (key_effect == FX_KEY_PHOSPHOR);

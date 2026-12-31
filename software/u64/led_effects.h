@@ -297,14 +297,14 @@ static inline struct fx_rgb fx_metal(int hue, int light)
 }
 
 // First those that react to the keys, from Ink on over a lit keyboard; then shows that just run.
-// FX_RAIN_WAVES is for the raindrops only.
+// The numbers are stored in the settings: a new effect goes to the end, after Off.
 enum { FX_KEY_SPLASH = 0, FX_KEY_NOVA, FX_KEY_WATER, FX_KEY_LIGHTNING, FX_KEY_PHOSPHOR, FX_KEY_SPEED,
        FX_KEY_INK, FX_KEY_WAVE, FX_KEY_SQUEEZE,
-       FX_KEY_MATRIX, FX_KEY_BLOCKS, FX_KEY_FLIES, FX_KEY_PONG, FX_KEY_SNAKE, FX_KEY_OFF, FX_RAIN_WAVES };
+       FX_KEY_MATRIX, FX_KEY_BLOCKS, FX_KEY_FLIES, FX_KEY_PONG, FX_KEY_SNAKE, FX_KEY_OFF, FX_KEY_EFFECTS };
 enum { FX_SID_SPLASHES = 0, FX_SID_LIGHTS, FX_SID_INK };
 enum { FX_GLOW_MAIN = 0, FX_GLOW_THERMAL, FX_GLOW_PLASMA, FX_GLOW_SPECTRUM, FX_GLOW_RADAR };
 enum { FX_IDLE_OFF = 0, FX_IDLE_MATRIX, FX_IDLE_FIRE, FX_IDLE_SNAKE, FX_IDLE_BLOCKS, FX_IDLE_STORM,
-       FX_IDLE_RAIN, FX_IDLE_PONG, FX_IDLE_FLIES };
+       FX_IDLE_RAIN, FX_IDLE_PONG, FX_IDLE_FLIES, FX_IDLE_SHOWS };
 enum { FX_HEAD_1541 = 0, FX_HEAD_1571, FX_HEAD_1581 }; // as t_drive_type
 
 struct fx_settings {
@@ -385,6 +385,75 @@ class KeyEffects
     uint8_t  show_kind, wipe_led;
     bool     wiping;
 
+    typedef const struct fx_settings *settings;
+    typedef const struct fx_input *input;
+
+    // A key effect. A function that is 0 is not needed. "on": this effect is the chosen one; the others
+    // are stepped as well, so that they can clear what they keep. rgb is black before "under".
+    struct effect {
+        const char *name;                                        // in the menu; (R): responds to the keys
+        void (KeyEffects::*press)(int code, settings s);         // a key goes down
+        void (KeyEffects::*step)(bool on, input in, settings s); // every 20 ms
+        void (KeyEffects::*draw)(struct fx_rgb *rgb, settings s);  // over the idle show
+        void (KeyEffects::*under)(struct fx_rgb *rgb, settings s); // below the idle show
+        uint8_t show;                                            // FX_IDLE_...: the show that this effect is
+    };
+
+    // By FX_KEY_...
+    static const struct effect &effect_row(int n)
+    {
+        typedef KeyEffects K;
+        static const struct effect t[] = {
+            // name             press                step              draw                under              show
+            { "Splash (R)",       &K::press_wave,      0,                &K::draw_splash,    0,                 FX_IDLE_OFF },
+            { "Supernova (R)",    &K::press_nova,      0,                &K::draw_nova,      0,                 FX_IDLE_OFF }, // steps in advance()
+            { "Water (R)",        &K::press_water,     &K::step_pool,    &K::draw_water,     0,                 FX_IDLE_OFF },
+            { "Lightning (R)",    &K::press_lightning, 0,                &K::draw_lightning, 0,                 FX_IDLE_OFF },
+            { "Phosphor (R)",     &K::press_phosphor,  &K::step_glow,    &K::draw_glow,      0,                 FX_IDLE_OFF },
+            { "Typing Speed (R)", &K::press_wave,      0,                &K::draw_speed,     &K::under_flames,  FX_IDLE_OFF }, // steps in advance()
+            { "Ink (R)",          &K::press_ink,       &K::step_ink,     0,                  &K::under_surface, FX_IDLE_OFF },
+            { "Color Wave (R)",   &K::press_ring,      &K::step_wave,    0,                  &K::under_surface, FX_IDLE_OFF },
+            { "Squeeze (R)",      &K::press_dent,      &K::step_squeeze, 0,                  &K::under_surface, FX_IDLE_OFF },
+            { "Matrix Rain",      0,                   0,                0,                  0,                 FX_IDLE_MATRIX },
+            { "Falling Blocks",   0,                   0,                0,                  0,                 FX_IDLE_BLOCKS },
+            { "Fireflies",        0,                   0,                0,                  0,                 FX_IDLE_FLIES },
+            { "Pong",             0,                   0,                0,                  0,                 FX_IDLE_PONG },
+            { "Snake",            0,                   0,                0,                  0,                 FX_IDLE_SNAKE },
+            { "Off",              0,                   0,                0,                  0,                 FX_IDLE_OFF },
+        };
+        static_assert(sizeof(t) / sizeof(t[0]) == FX_KEY_EFFECTS, "a row for every key effect");
+        return t[((n >= 0) && (n < FX_KEY_EFFECTS)) ? n : (int)FX_KEY_OFF];
+    }
+
+    // An idle show. It gives a color for each key, or draws a scene of its own over black.
+    struct idle_show {
+        const char *name;
+        void (KeyEffects::*start)(void);
+        void (KeyEffects::*step)(settings s);                    // every 20 ms
+        struct fx_rgb (KeyEffects::*color)(int led) const;
+        void (KeyEffects::*draw)(struct fx_rgb *rgb, settings s);
+    };
+
+    // By FX_IDLE_...
+    static const struct idle_show &show_row(int n)
+    {
+        typedef KeyEffects K;
+        static const struct idle_show t[] = {
+            // name             start            step             color             draw
+            { "Off",             0,               0,               0,                0 },
+            { "Matrix Rain",     0,               &K::step_matrix, &K::matrix_color, 0 },
+            { "Fire",            0,               0,               &K::fire_color,   0 }, // steps in advance()
+            { "Snake",           &K::start_snake, &K::step_snake,  &K::snake_color,  0 },
+            { "Falling Blocks",  0,               &K::step_blocks, &K::block_color,  0 }, // starts in start_show()
+            { "Lightning Storm", 0,               &K::step_storm,  0,                &K::draw_storm },
+            { "Raindrops",       0,               &K::step_rain,   0,                &K::draw_rain },
+            { "Pong",            &K::start_pong,  &K::step_pong,   &K::pong_color,   0 },
+            { "Fireflies",       0,               &K::step_flies,  0,                &K::draw_flies },
+        };
+        static_assert(sizeof(t) / sizeof(t[0]) == FX_IDLE_SHOWS, "a row for every idle show");
+        return t[((n >= 0) && (n < FX_IDLE_SHOWS)) ? n : (int)FX_IDLE_OFF];
+    }
+
     uint32_t rnd(uint32_t n) // 0 to n - 1
     {
         seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
@@ -453,6 +522,8 @@ class KeyEffects
             else      halo = (uint16_t)(((uint32_t)level * level) >> 16);                 // is gone before it
         }
     }
+
+    void step_glow(bool, input, settings s) { step_phosphor(USER, s); } // goes out by itself
 
     // How much of a key's light reaches this far. Radius 1: nothing; 4: 15 % beside the key and
     // 12 % diagonally; 17: 45 % beside it, four keys far.
@@ -580,6 +651,8 @@ class KeyEffects
         if (most < 64) calm(layer);
     }
 
+    void step_pool(bool on, input, settings s) { if (on) step_water(USER, s->radius); }
+
     void calm(int layer)
     {
         memset(water[layer], 0, sizeof(water[layer]));
@@ -685,61 +758,66 @@ class KeyEffects
     }
 
     void new_drop(int x) { drop[x].y = (int16_t)(-256 * (int)(8 + rnd(50))); drop[x].v = (int16_t)(120 + rnd(200)); }
-    // What a key does in an effect besides the splash or glow
-    void hit(int layer, int code, int effect, int radius)
+
+    // What a key does in an effect besides the glow
+    void press_wave(int code, settings s)      { keys[USER].launch(fx_code_led[code], s->radius); }
+    void press_nova(int code, settings)        { gather(code); }
+    void press_lightning(int code, settings s) { strike(USER, fx_code_led[code], s->radius); }
+    void press_phosphor(int code, settings)    { excite(USER, code); }
+    void press_ink(int code, settings s)       { add_drop(fx_code_led[code], code, 0xFF, 0, s->radius); }
+    void press_ring(int code, settings s)      { add_ring(fx_code_led[code], s->radius); }
+    void press_water(int code, settings)
     {
         int led = fx_code_led[code];
-        if (effect == FX_KEY_WATER) {
-            if (led) drop_in(layer, led, 12000);
-            else for (int i = 0; i < 5; i++) drop_in(layer, i, 6000);
-        } else if (effect == FX_KEY_LIGHTNING) {
-            strike(layer, led, radius);
-        } else if (effect == FX_KEY_PHOSPHOR) {
-            excite(layer, code);
-        } else if (effect == FX_KEY_NOVA) {
-            gather(code);
-        } else if (effect == FX_KEY_INK) {
-            add_drop(led, code, 0xFF, 0, radius);
-        } else if (effect == FX_KEY_WAVE) {
-            add_ring(led, radius);
-        } else if (effect == FX_KEY_SQUEEZE) {
-            press_dent(led, code);
+        if (led) drop_in(USER, led, 12000);
+        else for (int i = 0; i < 5; i++) drop_in(USER, i, 6000);
+    }
+
+    // The shows that press keys: whether it is time for the next one
+    bool next_due(void)
+    {
+        if (next_press > STEP_MS) { next_press -= STEP_MS; return false; }
+        return true;
+    }
+
+    // Lightning comes in bursts with quiet between them
+    void step_storm(settings s)
+    {
+        if (!next_due()) return;
+        int code = rnd(66);
+        if (!burst) burst = (uint8_t)(1 + rnd(3));
+        next_press = (uint16_t)(--burst ? 120 + rnd(280) : 1200 + rnd(3800));
+        if (rnd(4)) last_led[SHOW] = -1; // mostly out of the top row
+        while (fx_position[fx_code_led[code]].y == 0) code = rnd(66);
+        tap(&keys[SHOW], code, s, false);
+        strike(SHOW, fx_code_led[code], s->radius);
+        last_led[SHOW] = fx_code_led[code];
+    }
+
+    void step_rain(settings s)
+    {
+        if (!next_due()) return;
+        int code = rnd(66);
+        next_press = (uint16_t)(150 + rnd(650));
+        tap(rnd(2) ? &cyan : &keys[SHOW], code, s, true);
+    }
+
+    void step_flies(settings s)
+    {
+        if (next_due()) {
+            int code = rnd(66);
+            next_press = (uint16_t)(150 + rnd(550));
+            tap(&keys[SHOW], code, s, false);
+            excite(SHOW, code);
         }
-        last_led[layer] = led;
+        step_phosphor(SHOW, s);
     }
 
-    static int show_effect(uint8_t kind)
+    // presses a key and lets it go
+    static void tap(SplashEffect *k, int code, settings s, bool wave)
     {
-        static const uint8_t t[4] = { FX_KEY_LIGHTNING, FX_RAIN_WAVES, FX_KEY_OFF, FX_KEY_PHOSPHOR };
-        return ((kind >= FX_IDLE_STORM) && (kind <= FX_IDLE_FLIES)) ? t[kind - FX_IDLE_STORM] : FX_KEY_OFF;
-    }
-
-    // The show presses a key and lets it go. Lightning comes in bursts with quiet between them.
-    void step_presses(const struct fx_settings *s)
-    {
-        if (next_press > STEP_MS) { next_press -= STEP_MS; return; }
-        int effect = show_effect(show_kind), code = rnd(66);
-        switch (show_kind) {
-        case FX_IDLE_STORM:
-            if (!burst) burst = (uint8_t)(1 + rnd(3));
-            next_press = (uint16_t)(--burst ? 120 + rnd(280) : 1200 + rnd(3800));
-            if (rnd(4)) last_led[SHOW] = -1; // mostly out of the top row
-            while (fx_position[fx_code_led[code]].y == 0) code = rnd(66);
-            break;
-        case FX_IDLE_RAIN:  next_press = (uint16_t)(150 + rnd(650)); break;
-        default:            next_press = (uint16_t)(150 + rnd(550)); break;
-        }
-        SplashEffect *drops = ((show_kind == FX_IDLE_RAIN) && rnd(2)) ? &cyan : &keys[SHOW];
-        drops->key(code, s->radius, effect == FX_RAIN_WAVES);
-        drops->key(code | 0x80, s->radius);
-        hit(SHOW, code, effect, s->radius);
-    }
-
-    // The show that a key effect stands for, or none
-    static int base_show(int key_effect)
-    {
-        static const uint8_t t[5] = { FX_IDLE_MATRIX, FX_IDLE_BLOCKS, FX_IDLE_FLIES, FX_IDLE_PONG, FX_IDLE_SNAKE };
-        return ((key_effect >= FX_KEY_MATRIX) && (key_effect <= FX_KEY_SNAKE)) ? t[key_effect - FX_KEY_MATRIX] : (int)FX_IDLE_OFF;
+        k->key(code, s->radius, wave);
+        k->key(code | 0x80, s->radius);
     }
 
     // Supernova: light rushes in while the key is down, for 0.2 s at least. When the key goes up, or
@@ -854,7 +932,7 @@ class KeyEffects
         for (int i = 0; i < 3; i++) { pong.x[i] = 0; pong.y[i] = (int8_t)((pong.at + 128) >> 8); }
     }
 
-    void step_pong(void)
+    void step_pong(settings)
     {
         if (++pong.wait < 4) return;
         pong.wait = 0;
@@ -914,7 +992,7 @@ class KeyEffects
         return n;
     }
 
-    void step_snake(void)
+    void step_snake(settings)
     {
         static const int8_t dx[4] = { 1, 0, -1, 0 }, dy[4] = { 0, 1, 0, -1 };
         if (++snake.wait < 7) return;
@@ -971,11 +1049,12 @@ class KeyEffects
         if (snake.leaving && ((tail < 0) || (tail > 15)) && ((x < 0) || (x > 15))) snake.rest = 7;
     }
 
-    struct fx_rgb snake_color(int row, int col) const
+    struct fx_rgb snake_color(int led) const
     {
         static const struct fx_rgb body[3] = { { 0, 255, 0 }, { 0, 255, 255 }, { 0, 0, 255 } }, head = { 255, 220, 0 }, food = { 255, 0, 0 };
         const struct fx_rgb none = { 0, 0, 0 };
-        if (snake.rest) return none;
+        int row, col;
+        if (!block_place(led, &row, &col) || snake.rest) return none;
         for (int i = 0, c = 2; i < snake.length; i++, c = (c == 2) ? 0 : c + 1) {
             if ((snake.x[i] == col) && (snake.y[i] == row)) return i ? body[c] : head;
         }
@@ -984,7 +1063,6 @@ class KeyEffects
 
     // The lit keyboard: a metal surface with a glint that passes every 10 s
 
-    static bool on_surface(int effect) { return (effect >= FX_KEY_INK) && (effect <= FX_KEY_SQUEEZE); }
     static bool music_ink(const struct fx_settings *s) { return s->sid && (s->sid_style == FX_SID_INK); }
 
     // light of a key when nothing happens; the glint runs from the top left to the bottom right
@@ -1028,9 +1106,9 @@ class KeyEffects
         measure(led, drop_of[use].dist);
     }
 
-    void step_ink(const struct fx_input *in, const struct fx_settings *s)
+    void step_ink(bool on, const struct fx_input *in, const struct fx_settings *s)
     {
-        if ((s->key_effect != FX_KEY_INK) && !music_ink(s)) {
+        if (!on && !music_ink(s)) {
             memset(ink, 0, sizeof(ink));
             memset(drop_of, 0, sizeof(drop_of));
             return;
@@ -1090,9 +1168,9 @@ class KeyEffects
 
     static int ring_front(int age) { return ((age * STEP_MS * FX_WAVE_SPEED) >> 10); }
 
-    void step_wave(const struct fx_settings *s)
+    void step_wave(bool on, input, settings)
     {
-        if (s->key_effect != FX_KEY_WAVE) {
+        if (!on) {
             memset(ring, 0, sizeof(ring));
             memset(turn, 0, sizeof(turn));
             memset(turn_to, 0, sizeof(turn_to));
@@ -1116,8 +1194,9 @@ class KeyEffects
 
     // Squeeze: a sponge full of colour. The key squashes it and is left pale; the colour flows slowly
     // into the keys around it and stands there while the key is held. Let go, it soaks back in.
-    void press_dent(int led, int code)
+    void press_dent(int code, settings)
     {
+        int led = fx_code_led[code];
         int use = 0, least = 1 << 20;
         for (int i = 0; i < DROPS; i++) { // the one this key left, or the flattest
             int a = !dent[i].deep ? -1 : dent[i].deep;
@@ -1132,9 +1211,9 @@ class KeyEffects
         dent[use].least = 22; // a tap pushes for 0.45 s
     }
 
-    void step_squeeze(const struct fx_settings *s)
+    void step_squeeze(bool on, input, const struct fx_settings *s)
     {
-        if (s->key_effect != FX_KEY_SQUEEZE) { memset(dent, 0, sizeof(dent)); return; }
+        if (!on) { memset(dent, 0, sizeof(dent)); return; }
         for (int i = 0; i < DROPS; i++) {
             if (!dent[i].deep) continue;
             bool down = dent[i].least || keys[USER].is_held(dent[i].code);
@@ -1300,7 +1379,7 @@ class KeyEffects
     }
 
     // A piece moves one key to the left every 100 ms
-    void step_blocks(void)
+    void step_blocks(settings)
     {
         if (++tetris.wait < 5) return;
         tetris.wait = 0;
@@ -1375,62 +1454,48 @@ class KeyEffects
         burst = 0;
         cyan.clear();
         for (int x = 0; x < FW; x++) { fuel[x] = 0; aim[x] = (uint8_t)((x & 1) ? 220 : 90); }
-        if (kind == FX_IDLE_BLOCKS) tetris.layout = (uint8_t)rnd(2 * LAYOUTS);
+        if (kind == FX_IDLE_BLOCKS) tetris.layout = (uint8_t)rnd(2 * LAYOUTS); // not in the table: before the drops take their random numbers
         new_piece(0);
         for (int x = 0; x < FW; x++) new_drop(x);
-        if (kind == FX_IDLE_PONG) start_pong();
-        if (kind == FX_IDLE_SNAKE) start_snake();
+        if (show_row(kind).start) (this->*show_row(kind).start)();
         memset(fire, 0, sizeof(fire));
         memset(flame, 0, sizeof(flame));
     }
 
-    void step_show(const struct fx_settings *s)
+    void step_matrix(settings)
     {
-        int effect = show_effect(show_kind);
-        if (effect != FX_KEY_OFF) {
-            step_presses(s);
-            if (effect == FX_KEY_PHOSPHOR) step_phosphor(SHOW, s);
-        } else if (show_kind == FX_IDLE_BLOCKS) {
-            step_blocks();
-        } else if (show_kind == FX_IDLE_PONG) {
-            step_pong();
-        } else if (show_kind == FX_IDLE_SNAKE) {
-            step_snake();
-        }
-        if (show_kind == FX_IDLE_MATRIX) {
-            for (int x = 0; x < FW; x++) {
-                drop[x].y += drop[x].v;
-                if (drop[x].y > 256 * 60) new_drop(x);
-            }
+        for (int x = 0; x < FW; x++) {
+            drop[x].y += drop[x].v;
+            if (drop[x].y > 256 * 60) new_drop(x);
         }
     }
 
-    struct fx_rgb show_color(int led) const
+    struct fx_rgb matrix_color(int led) const
     {
         struct fx_rgb c = { 0, 0, 0 };
         int x = fx_position[led].x, y = fx_position[led].y;
-        if (show_kind == FX_IDLE_MATRIX) {
-            int col = (x + 4) >> 3, behind = (drop[(col < FW) ? col : FW - 1].y >> 8) - y;
-            int v = (behind < 0) ? 255 + behind * 32 : 255 - behind * 10;
-            if (v > 0) {
-                v = (v * v) >> 8;
-                c.g = (uint8_t)v;
-                if ((behind > -5) && (behind < 5)) { c.r = (uint8_t)(v >> 2); c.b = (uint8_t)(v >> 4); } // a paler green head; more blue looks cyan
-            }
-        } else if (show_kind == FX_IDLE_FIRE) {
-            c = fx_heat(flame[y >> 3][x >> 3]);
-        } else if (show_kind == FX_IDLE_BLOCKS) {
-            c = block_color(led);
-        } else {
-            int row, col;
-            if (!block_place(led, &row, &col)) return c;
-            if (show_kind == FX_IDLE_SNAKE) return snake_color(row, col);
-            static const uint8_t trail[3] = { 255, 60, 20 };
-            for (int i = 0; i < 3; i++) {
-                if ((pong.x[i] != col) || (pong.y[i] != row)) continue;
-                c.r = c.g = c.b = trail[i];
-                break;
-            }
+        int col = (x + 4) >> 3, behind = (drop[(col < FW) ? col : FW - 1].y >> 8) - y;
+        int v = (behind < 0) ? 255 + behind * 32 : 255 - behind * 10;
+        if (v > 0) {
+            v = (v * v) >> 8;
+            c.g = (uint8_t)v;
+            if ((behind > -5) && (behind < 5)) { c.r = (uint8_t)(v >> 2); c.b = (uint8_t)(v >> 4); } // a paler green head; more blue looks cyan
+        }
+        return c;
+    }
+
+    struct fx_rgb fire_color(int led) const { return fx_heat(flame[fx_position[led].y >> 3][fx_position[led].x >> 3]); }
+
+    struct fx_rgb pong_color(int led) const
+    {
+        static const uint8_t trail[3] = { 255, 60, 20 };
+        struct fx_rgb c = { 0, 0, 0 };
+        int row, col;
+        if (!block_place(led, &row, &col)) return c;
+        for (int i = 0; i < 3; i++) {
+            if ((pong.x[i] != col) || (pong.y[i] != row)) continue;
+            c.r = c.g = c.b = trail[i];
+            break;
         }
         return c;
     }
@@ -1542,16 +1607,18 @@ public:
 
     void key(uint8_t code, const struct fx_settings *s)
     {
-        keys[USER].key(code, s->radius, (s->key_effect == FX_KEY_SPLASH) || (s->key_effect == FX_KEY_SPEED));
+        const struct effect &chosen = effect_row(s->key_effect);
+        keys[USER].key(code, s->radius, false);
         if (code >= sizeof(fx_code_led)) return; // released or unknown
         int led = fx_code_led[code];
         quiet = 0;
-        if (show && !wiping && (show_kind != base_show(s->key_effect))) { // a show chosen as key effect stays
+        if (show && !wiping && (show_kind != chosen.show)) { // a show chosen as key effect stays
             wiping = true;
             wipe = 0;
             wipe_led = (uint8_t)led;
         }
-        hit(USER, code, s->key_effect, s->radius);
+        if (chosen.press) (this->*chosen.press)(code, s);
+        last_led[USER] = led;
         typing = (typing > 65535 - 3600) ? 65535 : typing + 3600;
     }
 
@@ -1585,26 +1652,26 @@ public:
             wipe += ms;
             if (wipe > 900) { wiping = false; show = 0; }
         }
-        step_nova(ms, s);
+        step_nova(ms, s); // not in the table: it counts in ms, not in steps of 20 ms
         for (acc += ms; acc >= STEP_MS; acc -= STEP_MS) {
-            if (s->key_effect == FX_KEY_WATER) step_water(USER, s->radius);
             for (int i = 0; i < FX_KEYS; i++) {
                 for (int l = 0; l < 2; l++) flash[l][i] = less(flash[l][i], 28);
             }
-            step_phosphor(USER, s);
             typing -= (typing >> 6); // half gone in 0.9 s
             step_music(in, s, heard);
             heard = 0;
-            step_ink(in, s);
-            step_wave(s);
-            step_squeeze(s);
+            for (int i = 0; i < FX_KEY_EFFECTS; i++) {
+                const struct effect &e = effect_row(i);
+                if (e.step) (this->*e.step)(i == s->key_effect, in, s);
+            }
             if (++glint >= GLINT) glint = 0;
-            int kind = (s->idle_show && (quiet >= s->idle_ms)) ? (int)s->idle_show : base_show(s->key_effect);
+            int kind = (s->idle_show && (quiet >= s->idle_ms)) ? (int)s->idle_show : (int)effect_row(s->key_effect).show;
             bool wanted = kind && !wiping;
             if (wanted && !show) start_show((uint8_t)kind);
             if (wanted && (show_kind == kind)) { show = (show > 250) ? 256 : show + 5; }
             else if (show && !wiping) { show = (show > 10) ? show - 10 : 0; }
-            if (show) step_show(s);
+            if (show && show_row(show_kind).step) (this->*show_row(show_kind).step)(s);
+            // Not in the tables: Typing Speed and the Fire show share one set of flames, and the show goes first
             bool burning = show && (show_kind == FX_IDLE_FIRE);
             if (burning) step_flames();
             else if (s->key_effect == FX_KEY_SPEED) step_fire(typing > 36000);
@@ -1624,10 +1691,12 @@ private:
     }
 
     // Raindrops: blue ones and cyan ones, bright cyan where they meet
-    void draw_rain(struct fx_rgb *rgb, struct fx_crest *crest)
+    void draw_rain(struct fx_rgb *rgb, settings)
     {
+        static struct fx_crest crest[FX_KEYS];
         const struct fx_rgb color[2] = { { 0, 20, 255 }, { 0, 170, 255 } }, meet = { 0, 255, 255 };
         uint8_t *level = levels(), *out = outs();
+        memset(crest, 0, sizeof(crest));
         for (int n = 0; n < 2; n++) {
             (n ? cyan : keys[SHOW]).render(level, out, crest);
             for (int i = 0; i < FX_KEYS; i++) brighter(&rgb[i], color[n], level[i]);
@@ -1635,48 +1704,89 @@ private:
         draw_flash(SHOW, rgb, crest, meet);
     }
 
-    // One of the key effects, brighter light over what is there
-    void draw_effect(int layer, int effect, struct fx_rgb *rgb, const struct fx_settings *s, struct fx_crest *crest)
+    // The effects draw brighter light over what is there
+    void draw_places(int layer, struct fx_rgb *rgb, const uint8_t *level, const uint8_t *out, settings s)
+    {
+        for (int i = 0; i < FX_KEYS; i++) brighter(&rgb[i], place_color(layer, out[i], s), level[i]);
+    }
+
+    void draw_splash(struct fx_rgb *rgb, settings s)
+    {
+        uint8_t *level = levels(), *out = outs();
+        keys[USER].render(level, out);
+        draw_places(USER, rgb, level, out, s);
+    }
+
+    void draw_water(struct fx_rgb *rgb, settings s)
+    {
+        uint8_t *level = levels(), *out = outs();
+        keys[USER].render(level, out);
+        for (int i = 0; i < FX_KEYS; i++) {
+            int v = water[USER][fx_position[i].y >> 2][fx_position[i].x >> 2] / 6;
+            if (v > 255) v = 255;
+            if (v <= level[i]) continue;
+            level[i] = (uint8_t)v;
+            out[i] = (uint8_t)(((255 - v) * 170) >> 8);
+        }
+        draw_places(USER, rgb, level, out, s);
+    }
+
+    // Typing Speed: blue waves turn orange, all of them as one
+    void draw_speed(struct fx_rgb *rgb, settings)
+    {
+        const struct fx_rgb calm = { 0, 50, 255 }, quick = { 255, 70, 0 };
+        uint8_t *level = levels(), *out = outs();
+        int t = typing >> 7; // 0 to 511
+        struct fx_rgb speed_color = fx_mix(calm, quick, (t > 256) ? 256 : t);
+        keys[USER].render(level, out);
+        for (int i = 0; i < FX_KEYS; i++) brighter(&rgb[i], speed_color, level[i]);
+    }
+
+    void draw_bolts(int layer, struct fx_rgb *rgb, settings s)
     {
         const struct fx_rgb white = { 255, 255, 255 };
         uint8_t *level = levels(), *out = outs();
-        if (effect == FX_KEY_PHOSPHOR) {
-            draw_phosphor(layer, rgb, s);
-        } else if (effect == FX_KEY_NOVA) {
-            draw_nova(rgb, s);
-        } else if (effect <= FX_KEY_SPEED) {
-            // Typing Speed: blue waves turn orange, all of them as one
-            const struct fx_rgb calm = { 0, 50, 255 }, quick = { 255, 70, 0 };
-            int t = typing >> 7; // 0 to 511
-            struct fx_rgb speed_color = fx_mix(calm, quick, (t > 256) ? 256 : t);
-            bool by_speed = (effect == FX_KEY_SPEED);
-            keys[layer].render(level, out, crest);
-            if (effect == FX_KEY_WATER) {
-                for (int i = 0; i < FX_KEYS; i++) {
-                    int v = water[layer][fx_position[i].y >> 2][fx_position[i].x >> 2] / 6;
-                    if (v > 255) v = 255;
-                    if (v <= level[i]) continue;
-                    level[i] = (uint8_t)v;
-                    out[i] = (uint8_t)(((255 - v) * 170) >> 8);
-                }
-            }
-            for (int i = 0; i < FX_KEYS; i++) brighter(&rgb[i], by_speed ? speed_color : place_color(layer, out[i], s), level[i]);
-        }
-        if (effect == FX_KEY_LIGHTNING) {
-            for (int b = 0; b < BOLTS; b++) {
-                if (!bolt[layer][b].active) continue;
-                int t = bolt[layer][b].age, v;
-                bool strike_on = (t < 50) || ((t >= 90) && (t < 150)); // it strikes twice, then glows
-                if (strike_on)    v = 255;
-                else if (t < 90)  v = 90;
-                else { v = (650 - t) >> 1; v = (v * v) >> 8; }
-                for (int i = 0; i < FX_KEYS; i++) {
-                    if (!bolt[layer][b].level[i]) continue;
-                    struct fx_rgb c = place_color(layer, bolt[layer][b].out[i], s);
-                    brighter(&rgb[i], strike_on ? fx_mix(c, white, 190) : c, (uint8_t)((v * bolt[layer][b].level[i]) >> 8));
-                }
+        keys[layer].render(level, out);
+        draw_places(layer, rgb, level, out, s);
+        for (int b = 0; b < BOLTS; b++) {
+            if (!bolt[layer][b].active) continue;
+            int t = bolt[layer][b].age, v;
+            bool strike_on = (t < 50) || ((t >= 90) && (t < 150)); // it strikes twice, then glows
+            if (strike_on)    v = 255;
+            else if (t < 90)  v = 90;
+            else { v = (650 - t) >> 1; v = (v * v) >> 8; }
+            for (int i = 0; i < FX_KEYS; i++) {
+                if (!bolt[layer][b].level[i]) continue;
+                struct fx_rgb c = place_color(layer, bolt[layer][b].out[i], s);
+                brighter(&rgb[i], strike_on ? fx_mix(c, white, 190) : c, (uint8_t)((v * bolt[layer][b].level[i]) >> 8));
             }
         }
+    }
+
+    void draw_lightning(struct fx_rgb *rgb, settings s) { draw_bolts(USER, rgb, s); }
+    void draw_storm(struct fx_rgb *rgb, settings s)     { draw_bolts(SHOW, rgb, s); }
+    void draw_glow(struct fx_rgb *rgb, settings s)      { draw_phosphor(USER, rgb, s); }
+    void draw_flies(struct fx_rgb *rgb, settings s)     { draw_phosphor(SHOW, rgb, s); }
+
+    // How much of a lit key effect and of a show is left while music plays, up to 256
+    uint32_t dimmed(settings s) const
+    {
+        if (!s->sid) return 256;
+        return (s->sid_style == FX_SID_LIGHTS) ? 256u - ((music_on * 3u) >> 2) : (s->sid_style == FX_SID_INK) ? 256u - music_on : 256;
+    }
+
+    void under_surface(struct fx_rgb *rgb, settings s)
+    {
+        const struct fx_rgb dark = { 0, 0, 0 };
+        draw_surface(rgb, s);
+        if (music_ink(s)) return; // the music's ink is on this surface too
+        uint32_t dim = dimmed(s);
+        for (int i = 0; i < FX_KEYS; i++) rgb[i] = fx_mix(dark, rgb[i], dim);
+    }
+
+    void under_flames(struct fx_rgb *rgb, settings)
+    {
+        for (int i = 0; i < FX_KEYS; i++) brighter(&rgb[i], fire_color(i), 255);
     }
 
     // a flash where waves meet
@@ -1694,37 +1804,31 @@ public:
     // scale: brightness of everything but the drive heads, which are always full; 256 = as is
     void render(struct fx_rgb *rgb, const struct fx_settings *s, uint32_t scale = 256)
     {
-        static struct fx_crest crest[FX_KEYS];
-        static struct fx_rgb scene[FX_KEYS]; // of an idle show that uses a key effect
+        static struct fx_rgb scene[FX_KEYS]; // of an idle show that draws one
         const struct fx_rgb dark = { 0, 0, 0 };
+        const struct effect &chosen = effect_row(s->key_effect);
+        const struct idle_show &idle = show_row(show ? show_kind : (int)FX_IDLE_OFF);
         uint8_t *level = levels(), *out = outs();
-        int effect = show ? show_effect(show_kind) : (int)FX_KEY_OFF;
-        if (effect != FX_KEY_OFF) {
+        if (idle.draw) {
             memset(scene, 0, sizeof(scene));
-            memset(crest, 0, sizeof(crest));
-            if (effect == FX_RAIN_WAVES) draw_rain(scene, crest);
-            else draw_effect(SHOW, effect, scene, s, 0);
+            (this->*idle.draw)(scene, s);
         }
 
         // The lit keyboard is below everything. A show makes way for music, a lit key effect dims under Stage Lights.
-        static struct fx_rgb surface[FX_KEYS];
-        // Music Ink brings its own surface, which is there only while music plays.
-        bool always = on_surface(s->key_effect), lit = always || (music_ink(s) && music_on);
-        if (lit) draw_surface(surface, s);
-        uint32_t dim = !s->sid ? 256 : (s->sid_style == FX_SID_LIGHTS) ? 256u - ((music_on * 3u) >> 2) : (s->sid_style == FX_SID_INK) ? 256u - music_on : 256;
-
-        for (int i = 0; i < FX_KEYS; i++) { // flames and idle show
-            struct fx_rgb c = dark;
-            if (lit) c = !always ? fx_mix(dark, surface[i], music_on) : music_ink(s) ? surface[i] : fx_mix(dark, surface[i], dim);
-            if (s->key_effect == FX_KEY_SPEED) {
-                struct fx_rgb hot = fx_heat(flame[fx_position[i].y >> 3][fx_position[i].x >> 3]);
-                if (lit) brighter(&c, hot, 255); else c = hot;
-            }
-            if (show && !(wiping && (fx_distance(wipe_led, i) <= (wipe * 200) >> 10))) c = fx_mix(c, (effect != FX_KEY_OFF) ? scene[i] : show_color(i), (show * dim) >> 8);
-            rgb[i] = c;
+        memset(rgb, 0, FX_KEYS * sizeof(rgb[0]));
+        // Not in the table: Music Ink is a style of the SID notes and brings its surface to any key effect, while music plays
+        if (music_ink(s) && music_on && (chosen.under != &KeyEffects::under_surface)) {
+            draw_surface(rgb, s);
+            for (int i = 0; i < FX_KEYS; i++) rgb[i] = fx_mix(dark, rgb[i], music_on);
         }
+        if (chosen.under) (this->*chosen.under)(rgb, s);
+        uint32_t dim = dimmed(s);
+        for (int i = 0; show && (i < FX_KEYS); i++) {
+            if (wiping && (fx_distance(wipe_led, i) <= (wipe * 200) >> 10)) continue;
+            rgb[i] = fx_mix(rgb[i], idle.draw ? scene[i] : idle.color ? (this->*idle.color)(i) : dark, (show * dim) >> 8);
+        }
+        if (chosen.draw) (this->*chosen.draw)(rgb, s);
 
-        draw_effect(USER, s->key_effect, rgb, s, 0);
         for (int v = 0; v < 3; v++) {
             if (!s->sid && voice[v].idle()) continue;
             voice[v].render(level, out);
@@ -1747,6 +1851,10 @@ public:
         for (int d = 0; d < 2; d++) for (int i = 0; i < FX_KEYS; i++) if (head[d].trail[i]) return true;
         return false;
     }
+
+    // for the menu
+    static const char *effect_name(int n) { return effect_row(n).name; }
+    static const char *show_name(int n)   { return show_row(n).name; }
 
     // for the tests
     bool showing(void) const { return show != 0; }
