@@ -2,7 +2,7 @@
 //
 // By Don Namron (DonNamron), from tests/test_effects.cc of
 // https://github.com/DonNamron/c64u-led-patch, commit cd3720d (version 2.1). GPL-3.0, like this
-// firmware.
+// firmware. Changed: the power LED's triggers come from power_led.h.
 //
 // Tests of led_effects.h on a PC. The expected keys come from the firmware's own keymap order, not from the table's generator.
 #include <stdio.h>
@@ -14,6 +14,7 @@
 #define private public
 #define class struct
 #include "led_effects.h"
+#include "power_led.h"
 #undef private
 #undef class
 static int fails = 0, checks = 0;
