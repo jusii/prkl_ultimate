@@ -1,5 +1,5 @@
 /*
- * led_effects.h - reactive key effects and power LED triggers for the C64 Ultimate keyboard lights
+ * led_effects.h - reactive key effects for the C64 Ultimate keyboard lights
  *
  * Plain functions and data without hardware access, so the same code runs in the firmware
  * and in the test on a PC. GPL-3.0, like the firmware it is built into.
@@ -340,7 +340,7 @@ static const struct fx_layout fx_layouts[] = {
         { { 0x1133366999bbbbffull, 0x0113446679aaddffull, 0x000445777aaccddeull, 0x22225558888cceeeull }, "5402324605301461" },
 };
 
-// All layers of the Splash mode: idle show, key effect, SID splashes, drive heads
+// All layers of the mode "Effects": idle show, key effect, SID splashes, drive heads
 class KeyEffects
 {
     enum { STEP_MS = 20, GW = 35, GH = 9, FW = 18, FH = 5, BOLTS = 4, NOVAS = 10, FULL = 65280, HALO = 35, LONGEST = 12, DROPS = 14, RINGS = 16, GLINT = 512 };
@@ -1751,34 +1751,5 @@ public:
     // for the tests
     bool showing(void) const { return show != 0; }
 };
-
-// What the power LED outputs can show: the options of the power LED header ("LED Select Top/Bot")
-// in the same order, without "IRQ Line" and "!(IRQ Line)", which the firmware cannot read.
-enum {
-    PWL_ON = 0, PWL_OFF, PWL_A_PWR, PWL_AB_PWR, PWL_A_ACT, PWL_AB_ACT, PWL_A_PWR_XOR_ACT, PWL_USB, PWL_ANY,
-    PWL_NOT_A_ACT, PWL_NOT_AB_ACT, PWL_NOT_USB, PWL_NOT_ANY, PWL_B_ACT, PWL_COUNT
-};
-
-struct pwl_state { bool a_power, b_power, a_active, b_active, usb, any; };
-
-static inline bool pwl_lit(uint8_t trigger, const struct pwl_state *s)
-{
-    switch (trigger) {
-    case PWL_ON:            return true;
-    case PWL_A_PWR:         return s->a_power;
-    case PWL_AB_PWR:        return s->a_power || s->b_power;
-    case PWL_A_ACT:         return s->a_active;
-    case PWL_AB_ACT:        return s->a_active || s->b_active;
-    case PWL_A_PWR_XOR_ACT: return s->a_power != s->a_active;
-    case PWL_USB:           return s->usb;
-    case PWL_ANY:           return s->any;
-    case PWL_NOT_A_ACT:     return !s->a_active;
-    case PWL_NOT_AB_ACT:    return !(s->a_active || s->b_active);
-    case PWL_NOT_USB:       return !s->usb;
-    case PWL_NOT_ANY:       return !s->any;
-    case PWL_B_ACT:         return s->b_active;
-    }
-    return false; // PWL_OFF
-}
 
 #endif

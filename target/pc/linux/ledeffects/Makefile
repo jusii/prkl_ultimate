@@ -15,7 +15,7 @@ SRC     = $(PATH_SW)/test/led_effects/test_effects.cc
 
 all: $(RESULT)/ledeffects
 
-$(RESULT)/ledeffects: $(SRC) $(PATH_SW)/u64/led_effects.h
+$(RESULT)/ledeffects: $(SRC) $(PATH_SW)/u64/led_effects.h $(PATH_SW)/u64/power_led.h
 	@mkdir -p $(RESULT)
 	$(CXX) $(CXXOPTIONS) $(INC) -o $@ $(SRC)
 
