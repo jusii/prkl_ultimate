@@ -443,7 +443,10 @@ _jiffy_rx_go
             IF NOT DATA THEN _error
             WAIT FOR 6 us
             SET DATA=0
-            WAIT FOR 10 us
+            # The host looks for this acknowledge 80 cycles after it started the byte, 81 us on PAL.
+            # 10 us end about 2 us after that, and a live memory read that steals two cycles makes
+            # the host miss it. It then waits for DATA high without a limit.
+            WAIT FOR 40 us
             PUSHD
             IF EOI THEN _end_of_rx
             JUMP JIFFY_RX
