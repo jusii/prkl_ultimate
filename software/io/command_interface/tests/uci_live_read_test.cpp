@@ -216,6 +216,8 @@ static int waits, sleeps, reports;  // pauses between bytes, one-tick sleeps, pr
 static int badly_paced;             // live bytes not preceded by one pause per earlier byte
 static int locks;                   // ownership lock depth
 static int frozen_copies;
+static int jiffy_holds;             // iec_hold_jiffy_host without its release
+static int unheld_stops;            // stops of a running 6510 without a JiffyDOS host being held
 static int drive_works_after;       // a drive's motor runs once this many live bytes were taken; -1: never
 static uint8_t itu_timer;
 
@@ -230,6 +232,11 @@ static void preempt(void)
 }
 
 static bool a_drive_works(void) { return (drive_works_after >= 0) && (live_bytes >= drive_works_after); }
+// software/io/iec: a stop holds a JiffyDOS host that sends to the SoftIEC drive. Here no device
+// is being addressed, so a stop never waits for that.
+static void iec_hold_jiffy_host(void) { jiffy_holds++; }
+static void iec_release_jiffy_host(void) { jiffy_holds--; }
+static bool iec_is_addressing(void) { return false; }
 static void model_delay(TickType_t) { sleeps++; preempt(); }
 static void model_printf(const char *) { reports++; }
 static void vTaskSuspendAll(void) { preempt(); suspended++; }
@@ -293,6 +300,9 @@ public:
     {
         machine_stopped = true;
         stops++;
+        if (!isFrozen && (jiffy_holds != 1)) {
+            unheld_stops++;
+        }
         for (int i = 0; i < WINDOW_SIZE; i++) {
             window[i] ^= 0x5A;
         }
@@ -354,6 +364,7 @@ static void begin(const char *name)
     machine_stopped = false;
     stops = resumes = live_bytes = stolen_with_reply = 0;
     waits = sleeps = reports = badly_paced = locks = frozen_copies = 0;
+    jiffy_holds = unheld_stops = 0;
     machine.isFrozen = false;
     itu_timer = 0x37;
 }
@@ -367,6 +378,8 @@ static void call_read(int length, int flags)
     CHECK(stops == resumes);
     CHECK(suspended == 0);
     CHECK_MSG(locks == 0, "the ownership lock is still held");
+    CHECK_MSG(unheld_stops == 0, "the 6510 was stopped without holding a JiffyDOS host");
+    CHECK_MSG(jiffy_holds == 0, "a JiffyDOS host is still held");
     CHECK_MSG(itu_timer == 0x37, "the ITU timer was not put back");
     CHECK_MSG(badly_paced == 0, "bytes were taken without a pause between them");
 }
