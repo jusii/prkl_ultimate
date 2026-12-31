@@ -98,6 +98,7 @@ It is installed as a small patch on top of an official 1.2.1 installation. It do
 - **Command interface, `$17` (go to the home directory) follows the setting.** C64 programs send it; the menus do not use it. The official firmware and prkl up to `1.2.1s2p25` answer "00,OK" and mostly stay where they were, because they only know the setting as it was at the start, and only with "Enter Home on Startup" on. Now the program goes to "Home Directory", and gets "83,NO SUCH DIRECTORY" if that folder is not there. **With the empty default it goes to the top level, `/`**, so a program that relied on staying where it was will notice. The fix is Jarkko Lehti's, first part by Barry Walker, from Gideon's code (#1291).
 - **Command interface, `$15` (new): which folder was I started from?** A program started with "Run", "Load" or "Mount & Run" in the file browser goes to that folder and gets its path. The firmware stores the path only after the program has started, so a program that asks at once can get "88,NO INFORMATION AVAILABLE" (4 of 8 starts of a BASIC program in our test); asking again a moment later worked every time. After a start over REST the answer is always 88. The official firmware answers "99,FUNCTION NOT IMPLEMENTED". It is JC-000's, from Gideon's code (#1225).
 - **"Power LED" in the keyboard lighting settings** (machines with the light board only) keeps the power LED green or red whatever the keys do, also in "Off". The default, "Follow lighting", is the official behaviour: green in "Fixed Color", dark with the keys in "Off", part of the pattern in the other modes.
+- **New setting "Lighting Effects"** (keyboard lighting settings, machines with the light board only), "Off" by default. With "Off" the lights are as without it, and this line is all that is new in the menu. "On" changes no light by itself; it adds two choices. "Mode" gets "Effects": pressed keys light up and send out waves, sparks or ink, SID music and the disk drive's head can be shown, and a show can run when no key is pressed for a while. "Power LED" gets "Custom": two outputs with a color each, for drive power, drive activity, USB activity and more. With "C64 Override" on, a C64 program can also set the power LED in "Programmatic"; the program has to open the LED registers itself. If you switch "Lighting Effects" off again, "Effects" counts as "Default" and "Custom" as "Follow lighting" until it is on. The effects are Don Namron's (DonNamron, #5). See [Lighting effects](#lighting-effects).
 - **"WiFi Enabled" in the Wi-Fi settings is kept over a power cut.** "Enable" and "Disable" in the menu change this setting. The official firmware has no such setting there, and Wi-Fi is on again after a power cut. The Wi-Fi module of official 1.2.1 (firmware 1.14) can ignore an "Enable" when Wi-Fi was switched off while it searched for networks. prkl notices this and switches Wi-Fi off and on once more, so Wi-Fi may come on about 3 seconds after the "Enable". Module firmware 1.22 and later does not need this.
 - **Reading the C64's memory over the network does not stop the C64.** `GET /v1/machine:readmem` reads byte by byte while the C64 runs, so large reads are slower. `mode=stop` asks for the old fast read. The code is JC-000's and Christian Gleissner's, from Gideon's firmware (#1252, #1254). See [Memory reads and the disk drives](#memory-reads-and-the-disk-drives).
 - **New setting "Telnet Line Drawing"** (User Interface Settings): what a Telnet session sends for the lines of boxes. "VT100" is the default and is what the official firmware sends. If your Telnet program shows letters instead of lines, try "UTF-8", "ASCII" or "CP437 (Win telnet)". It is Jarkko Lehti's (#1240).
@@ -277,6 +278,24 @@ Reading the C64's memory over the network (`GET /v1/machine:readmem`) no longer 
 - **The web page is part of the FlashPatch only.** With the SoftPatch or the `.txp` you keep the page that is in the machine's flash. To get the new page, say yes to the FlashPatch's question or install the page by hand, see [Web page](#web-page).
 
 All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A50T FPGA.
+
+---
+
+## Lighting effects
+
+Only on machines with the light board. Everything here is by Don Namron ([c64u-led-patch](https://github.com/DonNamron/c64u-led-patch)), made for the official firmware and brought to prkl by them in #5. prkl added the switch, and its own "Green" and "Red" for the power LED stay.
+
+- **What stays the same with "Off":** the lights in every mode, the old settings and what they hold, and the speed of everything else. The firmware file is 42 KB larger and uses 25 KB more memory, and over the REST API the store "Keyboard Lighting" has 22 more settings, also with "Off". If you use a settings file (`.cfg`) or the REST API, "Effects" and "Custom" can be set while the switch is "Off"; they count once it is "On".
+- **What it costs with "On":** the effects are drawn 50 times a second, before all other work. Measured on one machine over the wired network, against the switch "Off":
+
+  | | Off | "On", old mode | Splash | Heaviest set, with constant typing |
+  |---|---|---|---|---|
+  | Short REST answer | 10.9 ms | 10.9 ms | 12.4 ms | 16.4 ms |
+  | FTP upload / download, KB/s | 999 / 1,135 | 990 / 1,135 | 915 / 1,044 | 755 / 853 |
+  | Command interface, commands a second | 1,686 | | 1,537 | 1,236 |
+
+  "Splash" costs its 8 % also when no key is pressed. The heaviest set (Phosphor with radius 17, 8 seconds and SID notes) takes about a quarter of the network speed, and is drawn 40 times a second. A custom power LED costs about 1 %. LOAD and SAVE on drive A and on the SoftIEC drive took the same time in all of them, and programs on the C64 ran at the same speed.
+- **Going back to an older prkl:** a stored "Effects" is shown as "Default" and a stored "Custom" as "Follow lighting" there. If you save the keyboard lighting settings with the older version, the switch and everything chosen for the effects are at their defaults when you come back.
 
 ---
 
@@ -496,6 +515,7 @@ The source tree of the product firmware contained trademarks and logos. Spiffy r
 - **Jarkko Lehti** wrote the fixes for Telnet, "Paddle Override" and the context menu in `1.2.1s2p24`, all taken from Gideon's repository, and found the cause of the hang on the serial bus that `1.2.1s2p25` fixes.
 - **JC-000** wrote the JiffyDOS fix for the SoftIEC drive in `1.2.1s2p25`, also taken from Gideon's repository.
 - **JC-000, Christian Gleissner, Jarkko Lehti, Enver Haase-Beer** and the others in the history wrote what this branch takes from Gideon's repository after the code of official 1.2.1.
+- **Don Namron** (DonNamron) wrote the light effects and the custom power LED, and their test (#5).
 - **The Assembly64 team** runs the Assembly 64 server. They are not involved with this project. If you find the service useful, support the people who pay for its storage and bandwidth: [assembly64.hackerswithstyle.se](https://assembly64.hackerswithstyle.se).
 
 Stay spiffy!
