@@ -33,6 +33,10 @@
 #endif
 #include "mps_printer.h"
 #include "mps_png.h"
+#ifndef NOT_ULTIMATE
+#include "itu.h"
+#include "activity_led.h"
+#endif
 
 /************************************************************************
 *                                                                       *
@@ -1800,17 +1804,14 @@ MpsPrinter::Char(uint16_t c)
 ************************************************************************/
 
 #ifndef NOT_ULTIMATE
-// for the keyboard's power LED: the FPGA register cannot be read back
-volatile uint8_t led_printer_busy = 0, led_printer_seen = 0;
+volatile uint8_t led_printer_active = 0, led_printer_touched = 0; // activity_led.h
+static inline void led_printer(uint8_t on) { activity_led(ITU_PRINTER_BUSY, on, led_printer_active, led_printer_touched); }
 
 void
 MpsPrinter::ActivityLedOn(void)
 {
     if (activity == 0)
-    {
-        ioWrite8(ITU_PRINTER_BUSY, 1);
-        led_printer_busy = led_printer_seen = 1;
-    }
+        led_printer(1);
 
     activity++;
 }
@@ -1842,10 +1843,7 @@ MpsPrinter::ActivityLedOff(void)
         activity--;
 
         if (activity == 0)
-        {
-            ioWrite8(ITU_PRINTER_BUSY, 0);
-            led_printer_busy = 0;
-        }
+            led_printer(0);
     }
 }
 #endif
