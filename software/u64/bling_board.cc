@@ -14,6 +14,7 @@
 #include "FreeRTOSConfig.h"
 #include "task.h"
 #include "itu.h"
+#include "activity_led.h"
 #include "u64.h"
 #include "u64_config.h"
 #include "c1541.h"
@@ -66,9 +67,6 @@ static const char *pwl_modes[] = { "Normal", "Custom" };
 static const char *pwl_sources[] = { "On", "Off", "Drive A Pwr", "DrvAPwr + DrvBPwr", "Drive A Act", "DrvAAct + DrvBAct",
                                      "DrvAPwr ^ DrvAAct", "USB Activity", "Any Activity", "!(DrvAAct)", "!(DrvAAct+DrvBAct)",
                                      "!(USB Act)", "!(Any Act)", "Drive B Act" };
-
-// Set where the firmware tells the FPGA that USB or the printer is busy
-extern volatile uint8_t led_usb_busy, led_usb_seen, led_printer_busy, led_printer_seen;
 
 static const uint8_t tint_factors[] = { 0, 50, 100, 170 };
 
@@ -1093,15 +1091,15 @@ RGB BlingBoard :: PowerLedColor(void)
     const TickType_t stretch = 50 / portTICK_PERIOD_MS; // as the header does
 
     TickType_t now = xTaskGetTickCount();
-    if (led_usb_busy || led_usb_seen) {
-        led_usb_seen = 0;
+    if (led_usb_active || led_usb_touched) {
+        led_usb_touched = 0;
         usb_time = now;
         usb_on = true;
     } else if ((now - usb_time) >= stretch) {
         usb_on = false;
     }
-    if (led_printer_busy || led_printer_seen) {
-        led_printer_seen = 0;
+    if (led_printer_active || led_printer_touched) {
+        led_printer_touched = 0;
         printer_time = now;
         printer_on = true;
     } else if ((now - printer_time) >= stretch) {

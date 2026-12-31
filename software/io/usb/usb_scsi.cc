@@ -5,6 +5,7 @@ extern "C" {
 	#include "itu.h"
 	#include "dump_hex.h"
 }
+#include "activity_led.h"
 #include "integer.h"
 #include "usb_scsi.h"
 #include "filemanager.h"
@@ -824,16 +825,8 @@ DSTATUS UsbScsi :: status(void)
     return RES_OK;
 }
 
-// for the keyboard's power LED: the FPGA register cannot be read back
-volatile uint8_t led_usb_busy = 0, led_usb_seen = 0;
-static void usb_busy_led(uint8_t busy)
-{
-    ioWrite8(ITU_USB_BUSY, busy);
-    led_usb_busy = busy;
-    if (busy) {
-        led_usb_seen = 1;
-    }
-}
+volatile uint8_t led_usb_active = 0, led_usb_touched = 0; // activity_led.h
+static inline void led_usb(uint8_t on) { activity_led(ITU_USB_BUSY, on, led_usb_active, led_usb_touched); }
 
 DRESULT UsbScsi :: read(uint8_t *buf, uint32_t sector, int num_sectors)
 {
@@ -851,19 +844,19 @@ DRESULT UsbScsi :: read(uint8_t *buf, uint32_t sector, int num_sectors)
     
     int len, stat_len;
 
-    usb_busy_led(1);
+    led_usb(1);
 
     ST_DWORD_BE(&read_10_command[2], sector);
         
 	int result = driver->exec_command(lun, 10, false, read_10_command, block_size*num_sectors, buf, false);
 	if (result != block_size*num_sectors) {
-		usb_busy_led(0);
+		led_usb(0);
 		printf("USB READ ERROR: Sector %d. Return: %d\n", sector, result);
 		set_state(e_device_failed);
 		return RES_ERROR;
 	}
 
-	usb_busy_led(0);
+	led_usb(0);
     return RES_OK;
 }
 
@@ -881,7 +874,7 @@ DRESULT UsbScsi :: write(const uint8_t *buf, uint32_t sector, int num_sectors)
     
     int len, stat_len;
 
-    usb_busy_led(1);
+    led_usb(1);
 
     //printf("USB: Writing %d sectors from %d.\n", num_sectors, sector);
 	ST_DWORD_BE(&write_10_command[2], sector);
@@ -889,11 +882,11 @@ DRESULT UsbScsi :: write(const uint8_t *buf, uint32_t sector, int num_sectors)
 	len = driver->exec_command(lun, 10, true, write_10_command, block_size*num_sectors, (uint8_t *)buf, false);
 	if(len != block_size*num_sectors) {
 		printf("Error %d.\n", len);
-		usb_busy_led(0);
+		led_usb(0);
 		set_state(e_device_failed);
 		return RES_ERROR;
 	}
-	usb_busy_led(0);
+	led_usb(0);
     return RES_OK;
 }
 
