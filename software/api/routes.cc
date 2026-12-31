@@ -167,7 +167,7 @@ API_CALL(GET, version, none, NULL, ARRAY( { }))
 }
 
 #ifdef LED_FRAME_STATS
-extern volatile uint32_t led_frames, led_frame_kcycles, led_frame_longest, led_frame_gap;
+extern volatile uint32_t led_frames, led_frame_ms, led_frame_longest, led_frame_gap;
 #endif
 API_DOC(GET, info, none,
     TAG("About")
@@ -215,10 +215,10 @@ API_CALL(GET, info, none, NULL, ARRAY( { }))
 #endif
         ->add("hostname", hostname);
 #ifdef LED_FRAME_STATS
-    char led_stats[64]; // frames, thousands of cycles in all, longest frame, longest gap
-    sprintf(led_stats, "%u %u %u %u", (unsigned)led_frames, (unsigned)led_frame_kcycles,
+    char led_stats[64]; // frames, ms in all, longest frame, longest gap
+    sprintf(led_stats, "%u %u %u %u", (unsigned)led_frames, (unsigned)led_frame_ms,
             (unsigned)led_frame_longest, (unsigned)led_frame_gap);
-    led_frames = led_frame_kcycles = led_frame_longest = led_frame_gap = 0;
+    led_frames = led_frame_ms = led_frame_longest = led_frame_gap = 0;
     resp->json->add("led_frames", led_stats);
 #endif
 
