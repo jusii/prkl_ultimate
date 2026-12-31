@@ -1093,24 +1093,18 @@ void BlingBoard :: EffectKey(uint8_t key)
 
 #ifdef LED_FRAME_STATS
 // Build with EXTRA_DEFINES=-DLED_FRAME_STATS. GET /v1/info shows them as "led_frames" and starts
-// again. In cycles of the CPU, 100 to a microsecond; the gap is from the start of a frame to the next.
-volatile uint32_t led_frames, led_frame_kcycles, led_frame_longest, led_frame_gap;
-static inline uint32_t cycles(void)
-{
-    uint32_t c;
-    asm volatile("csrr %0, mcycle" : "=r"(c));
-    return c;
-}
+// again. In ms (the CPU has no cycle counter); the gap is from the start of a frame to the next.
+volatile uint32_t led_frames, led_frame_ms, led_frame_longest, led_frame_gap;
 #endif
 
 // One frame of the mode "Effects", without the power LED
 void BlingBoard :: DrawEffects(const uint8_t *env, bool start)
 {
 #ifdef LED_FRAME_STATS
-    static uint32_t last;
-    uint32_t begun = cycles();
-    if (!start && ((begun - last) > led_frame_gap)) {
-        led_frame_gap = begun - last;
+    static uint16_t last;
+    uint16_t begun = getMsTimer();
+    if (!start && ((uint16_t)(begun - last) > led_frame_gap)) {
+        led_frame_gap = (uint16_t)(begun - last);
     }
     last = begun;
 #endif
@@ -1147,9 +1141,9 @@ void BlingBoard :: DrawEffects(const uint8_t *env, bool start)
         LEDSTRIP_DATA[3*i+2] = e.lights[i].b;
     }
 #ifdef LED_FRAME_STATS
-    uint32_t took = cycles() - begun;
+    uint16_t took = getMsTimer() - begun;
     led_frames++;
-    led_frame_kcycles += took >> 10;
+    led_frame_ms += took;
     if (took > led_frame_longest) {
         led_frame_longest = took;
     }
