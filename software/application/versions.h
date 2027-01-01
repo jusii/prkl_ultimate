@@ -42,7 +42,7 @@
 #define RELEASE_TYPE_ALPHA  2
 
 #if U64 == 2
-#define APPL_VERSION_NUMBER "1.2.1s2p25n1"
+#define APPL_VERSION_NUMBER "1.2.1s2p26n1"
 #else
 #define APPL_VERSION_NUMBER "3.16"
 #endif
