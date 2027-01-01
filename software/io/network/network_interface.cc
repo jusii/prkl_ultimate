@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include "lwip/dhcp.h"
 #include "lwip/dns.h"
+#include "lwip/priv/tcp_priv.h"
 #include "lwip/apps/mdns.h"
 #include "filemanager.h"
 
@@ -150,6 +151,7 @@ NetworkInterface :: NetworkInterface(void *driver,
     this->driver_free_function = free;
 	this->driver_output_function = out;
 	if_up = false;
+	rx_buffers = 0;
 	for(int i=0;i<PBUF_FIFO_SIZE-1;i++) {
 		pbuf_fifo.push(&pbuf_array[i]);
 	}
@@ -374,6 +376,151 @@ void NetworkInterface :: set_mac_address(uint8_t *mac)
 {
 	memcpy((void *)mac_address, (const void *)mac, 6);
 }
+
+// How many frames that came out of order a connection may keep, of which it holds 'own' now. With all
+// receive buffers taken by such frames, nothing else gets in, not even the one that is waited for.
+#define OOSEQ_KEEP_FREE 8
+#define WINDOW_UNKNOWN 5 // segments, for a driver that does not tell how many buffers it has
+
+int NetworkInterface :: ooseq_limit(int own)
+{
+	if (rx_buffers == RX_COPIED) {
+		return TCP_OOSEQ_MAX_PBUFS;
+	}
+	if (!rx_buffers) {
+		return 3;
+	}
+	int held = (PBUF_FIFO_SIZE - 1) - pbuf_fifo.get_count();
+	int limit = rx_buffers - held + own - OOSEQ_KEEP_FREE;
+	return (limit < 0) ? 0 : (limit > TCP_OOSEQ_MAX_PBUFS) ? TCP_OOSEQ_MAX_PBUFS : limit;
+}
+
+// Called by lwIP while it handles a segment of this connection
+extern "C" unsigned short tcp_ooseq_limit(const struct tcp_pcb *pcb)
+{
+	struct netif *net = ip_current_input_netif();
+	if (!net || !net->state) {
+		return 3;
+	}
+	int own = 0;
+	for (struct tcp_seg *seg = pcb->ooseq; seg; seg = seg->next) {
+		own += pbuf_clen(seg->p);
+	}
+	return ((NetworkInterface *)net->state)->ooseq_limit(own);
+}
+
+// What all connections together may have on the way to this interface, in segments, so that
+// OOSEQ_KEEP_FREE buffers stay free. 0 = no limit, as no buffer is held. Negative = not known, then it
+// is what each connection gets, however many there are.
+int NetworkInterface :: window_total(void)
+{
+	return (rx_buffers == RX_COPIED) ? 0 : rx_buffers ? rx_buffers - OOSEQ_KEEP_FREE : -WINDOW_UNKNOWN;
+}
+
+// Data that has arrived waits in the receive buffers until the program takes it, and a program that
+// writes to a slow disk takes it late. lwIP lets every connection send TCP_WND, however many there are.
+// So the connections that send much share the buffers: one or two get all of TCP_WND, four get half.
+// A connection gets its share only as far as it is not promised to others yet, because what was told
+// to a sender is not taken back. lwIP keeps its own count, only what is told is less.
+#define TOLD(pcb)       ((pcb)->ext_args[0].data) // up to where the sender may send
+#define BUSY_AT(pcb)    ((pcb)->ext_args[1].data) // when it last had a segment waiting
+#define OPENED_AT(pcb)  ((pcb)->ext_args[2].data) // by the other side
+#define FIRST(pcb)      ((pcb)->ext_args[3].data) // where its data began
+#define WINDOW_LEAST    (2 * TCP_MSS)             // always, or it would have to ask when it may go on
+
+static void *time_now(void)
+{
+	return (void *)(uintptr_t)(tcp_ticks | 1); // half seconds; never 0, that is 'not yet'
+}
+
+static bool is_recent(void *at) // in the last second, about
+{
+	return at && ((uint32_t)(uintptr_t)time_now() - (uint32_t)(uintptr_t)at <= 2);
+}
+
+static uint32_t bytes_held(const struct tcp_pcb *pcb)
+{
+	return TCP_WND - pcb->rcv_wnd;
+}
+
+static uint32_t bytes_promised(const struct tcp_pcb *pcb)
+{
+	uint32_t told = (uint32_t)(uintptr_t)TOLD(pcb);
+	return bytes_held(pcb) + (TCP_SEQ_GT(told, pcb->rcv_nxt) ? told - pcb->rcv_nxt : 0);
+}
+
+// Called by lwIP for every segment it sends, before the checksum
+extern "C" unsigned int *tcp_share_window(struct tcp_hdr *hdr, const struct tcp_pcb *cpcb, unsigned int *opts)
+{
+	struct tcp_pcb *pcb = (struct tcp_pcb *)cpcb;
+	struct netif *net = NULL;
+	if (pcb) {
+		NETIF_FOREACH(net) {
+			if (net->state && ip_addr_cmp(&net->ip_addr, &pcb->local_ip)) {
+				break;
+			}
+		}
+	}
+	int total = net ? ((NetworkInterface *)net->state)->window_total() : 0;
+	if (!total) {
+		return opts;
+	}
+
+	bool opens = TCPH_FLAGS(hdr) & TCP_SYN;
+	uint32_t held = bytes_held(pcb);
+	if (opens) {
+		OPENED_AT(pcb) = (TCPH_FLAGS(hdr) & TCP_ACK) ? time_now() : NULL;
+		FIRST(pcb) = (void *)(uintptr_t)pcb->rcv_nxt;
+	} else if (held >= TCP_MSS) {
+		BUSY_AT(pcb) = time_now();
+	}
+	int count = 1;
+	uint32_t promised = 0;
+	for (struct tcp_pcb *other = tcp_active_pcbs; other; other = other->next) {
+		if ((other == pcb) || !ip_addr_cmp(&other->local_ip, &pcb->local_ip)) {
+			continue;
+		}
+		bool busy = (bytes_held(other) >= TCP_MSS) || is_recent(BUSY_AT(other));
+		bool waits = false;
+		if (!busy && is_recent(OPENED_AT(other))) {
+			// A new one that has sent nothing yet may be about to send much. One that has sent only
+			// little talks, as the control connection of FTP does.
+			uint32_t got = other->rcv_nxt - (uint32_t)(uintptr_t)FIRST(other);
+			busy = (got >= TCP_MSS);
+			waits = !got;
+		}
+		if (busy) {
+			count++;
+		}
+		if (busy || waits) {
+			promised += bytes_promised(other);
+		}
+	}
+	uint32_t all = total * TCP_MSS;
+	uint32_t share = LWIP_MIN(all / count, (all > promised) ? all - promised : 0);
+	if (total < 0) {
+		share = -total * TCP_MSS;
+	}
+	share = LWIP_MIN(LWIP_MAX(share, WINDOW_LEAST), TCP_WND);
+
+	uint32_t told = (uint32_t)(uintptr_t)TOLD(pcb);
+	if (opens || TCP_SEQ_LT(told, pcb->rcv_nxt)) {
+		told = pcb->rcv_nxt;
+	}
+	uint32_t edge = pcb->rcv_nxt + ((share > held) ? share - held : 0);
+	if (TCP_SEQ_LT(edge, told + TCP_MSS)) {
+		edge = told; // no small steps
+	}
+	if (TCP_SEQ_GT(edge, pcb->rcv_nxt + pcb->rcv_ann_wnd)) {
+		edge = pcb->rcv_nxt + pcb->rcv_ann_wnd;
+	}
+	TOLD(pcb) = (void *)(uintptr_t)edge;
+	pcb->rcv_ann_right_edge = edge;
+	pcb->rcv_ann_wnd = edge - pcb->rcv_nxt;
+	hdr->wnd = lwip_htons(pcb->rcv_ann_wnd);
+	return opts;
+}
+// end of tcp_share_window
 
 void NetworkInterface :: free_pbuf(struct pbuf *pbuf)
 {

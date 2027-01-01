@@ -82,6 +82,7 @@ public:
 protected:
 	struct pbuf_custom pbuf_array[PBUF_FIFO_SIZE];
 	Fifo<struct pbuf_custom *> pbuf_fifo;
+	int rx_buffers; // see set_rx_buffers
 
 	uint8_t mac_address[6];
 	char hostname[24];
@@ -129,6 +130,13 @@ public:
     void init_callback();
 
     void free_pbuf(struct pbuf *pbuf);
+
+    // How many receive buffers the driver has, which are taken as long as lwIP holds the frames in
+    // them. 0 = not known. RX_COPIED = none is held, as the driver uses input_copy.
+    enum { RX_COPIED = -1 };
+    void set_rx_buffers(int n) { rx_buffers = n; }
+    int ooseq_limit(int own);
+    int window_total(void);
 
     // from ConfigurableObject
     virtual void effectuate_settings(void);

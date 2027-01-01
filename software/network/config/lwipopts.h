@@ -612,7 +612,9 @@
  * TCP_WND: The size of a TCP window.  This must be at least 
  * (2 * TCP_MSS) for things to work well
  */
-#define TCP_WND                         (5 * TCP_MSS)
+// A sender may have this much on its way before it hears from us, so a download gets at most this
+// much per round trip: with 5 segments and 150 ms no more than 49 KB/s.
+#define TCP_WND                         (12 * TCP_MSS)
 
 /**
  * TCP_MAXRTX: Maximum number of retransmissions of data segments.
@@ -629,7 +631,27 @@
  * Define to 0 if your device is low on memory.
  */
 #define TCP_QUEUE_OOSEQ                 (LWIP_TCP)
-#define TCP_OOSEQ_MAX_PBUFS             3
+#define TCP_OOSEQ_MAX_PBUFS             12
+// What came out of order waits in the driver's own receive buffers, of which the wired port has 32 for
+// all connections. So a connection may keep up to TCP_OOSEQ_MAX_PBUFS only while enough of them are
+// free, see network_interface.cc. A program without that file keeps 3.
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct tcp_pcb;
+struct tcp_hdr;
+unsigned short tcp_ooseq_limit(const struct tcp_pcb *pcb) __attribute__((weak));
+unsigned int *tcp_share_window(struct tcp_hdr *hdr, const struct tcp_pcb *pcb, unsigned int *opts) __attribute__((weak));
+#ifdef __cplusplus
+}
+#endif
+#define TCP_OOSEQ_PBUFS_LIMIT(pcb)      (tcp_ooseq_limit ? tcp_ooseq_limit(pcb) : 3)
+// Connections that send much at the same time share the receive buffers, see network_interface.cc. This
+// is the place where lwIP lets a program change a segment that it sends; no option is added. The four
+// arguments keep what was told to the sender, and when.
+#define LWIP_HOOK_TCP_OUT_ADD_TCPOPTS(p, hdr, pcb, opts) \
+    ((u32_t *)(tcp_share_window ? tcp_share_window(hdr, pcb, (unsigned int *)(opts)) : (unsigned int *)(opts)))
+#define LWIP_TCP_PCB_NUM_EXT_ARGS       4
 /**
  * TCP_MSS: TCP Maximum segment size. (default is 128, a *very*
  * conservative default.)
