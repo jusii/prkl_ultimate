@@ -287,6 +287,7 @@ Only on machines with the light board. Everything here is by Don Namron ([c64u-l
   | Command interface, commands a second | 1,874 | | 1,717 | 1,400 |
 
   "Splash" costs its 8 to 9% also when no key is pressed. The heaviest set (Phosphor with radius 17, 8 seconds and SID notes) takes about a quarter of the network speed, and is drawn 40 times a second. A custom power LED costs about 1%. LOAD and SAVE on drive A and on the SoftIEC drive took the same time in all of them, and programs on the C64 ran at the same speed.
+- **"SID Notes" follows an UltiSID, not a real SID chip.** With real SIDs in the sockets, map "UltiSID 1 Address" to the same address (normally `$D400`) and leave "Vol UltiSid 1" off in the audio mixer: the sound comes from the real chips and the lights from the silent UltiSID. The SID player unmaps it again when it picks a real chip for a tune; set "SID Player Autoconfig" to "Disabled" to keep the lights there. Seen on one machine with a 6581 and an 8580.
 - **Going back to an older prkl:** a stored "Effects" is shown as "Default" and a stored "Custom" as "Follow lighting" there. The official firmware shows "Default" too; it has no setting for the power LED. If you save the keyboard lighting settings with the older version, the switch and everything chosen for the effects are at their defaults when you come back.
 
 ---
