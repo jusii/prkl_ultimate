@@ -449,6 +449,11 @@ static uint32_t bytes_promised(const struct tcp_pcb *pcb)
 	return bytes_held(pcb) + (TCP_SEQ_GT(told, pcb->rcv_nxt) ? told - pcb->rcv_nxt : 0);
 }
 
+// The window is written to the header as it is, not shifted by a window scale.
+#if LWIP_WND_SCALE
+#error "tcp_share_window() writes hdr->wnd unscaled"
+#endif
+
 // Called by lwIP for every segment it sends, before the checksum
 extern "C" unsigned int *tcp_share_window(struct tcp_hdr *hdr, const struct tcp_pcb *cpcb, unsigned int *opts)
 {
