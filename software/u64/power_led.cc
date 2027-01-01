@@ -46,7 +46,7 @@ static bool stretched(volatile uint8_t &active, volatile uint8_t &touched, TickT
     return on;
 }
 
-// Output 2 covers output 1 while it is lit.
+// Key LED 2 covers key LED 1 while it is lit.
 int PowerLed :: color(void)
 {
     static TickType_t usb_time, printer_time;
@@ -90,10 +90,10 @@ int PowerLed :: color(void)
 
 void PowerLed :: setup_menu(ConfigGroup *grp, ConfigStore *cfg)
 {
-    grp->append(cfg->find_item(CFG_PWL_SOURCE1)->set_item_altname("Output 1"));
-    grp->append(cfg->find_item(CFG_PWL_COLOR1)->set_item_altname("Output 1 Color"));
-    grp->append(cfg->find_item(CFG_PWL_SOURCE2)->set_item_altname("Output 2"));
-    grp->append(cfg->find_item(CFG_PWL_COLOR2)->set_item_altname("Output 2 Color"));
+    grp->append(cfg->find_item(CFG_PWL_SOURCE1)->set_item_altname("Key LED 1"));
+    grp->append(cfg->find_item(CFG_PWL_COLOR1)->set_item_altname("Key LED 1 Color"));
+    grp->append(cfg->find_item(CFG_PWL_SOURCE2)->set_item_altname("Key LED 2"));
+    grp->append(cfg->find_item(CFG_PWL_COLOR2)->set_item_altname("Key LED 2 Color"));
     grp->append(cfg->find_item(CFG_PWL_BLINK)->set_item_altname("Track Blink"));
     grp->append(cfg->find_item(CFG_PWL_BLINK_COLOR)->set_item_altname("Track Blink Color"));
     grp->append(cfg->find_item(CFG_PWL_BRIGHT)->set_item_altname("LED Brightness"));
