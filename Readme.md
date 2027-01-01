@@ -504,6 +504,10 @@ If you break or brick something, don't blame the hardware vendor - nor us, nor a
 
 The source tree of the product firmware contained trademarks and logos. Spiffy removed them from the texts the default build shows, except where naming a thing is fair use (a printer model, for example). In prkl 1.2.1 the same texts sit behind the `BRANDING` build switch, which is off by default. "Commodore" and the Commodore logo are trademarks of their owner. This project is not affiliated with or endorsed by them.
 
+## AI tools
+
+AI tools are actively used in this project: for writing and reviewing code, for running and measuring tests, and for this text and the release notes. Every release is run on a real Commodore 64 Ultimate before it goes out, and a person decides what is merged and released.
+
 ## Credits
 
 - **Gideon Zweijtzer** wrote the Ultimate firmware and has maintained it for many years. Nearly all of what runs on your machine is his work.
