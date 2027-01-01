@@ -200,7 +200,7 @@ The `.txp` is built to MultiCore's specification for it (T271). prkl was tested 
 
 Steps 1, 3, 4 and 6 were walked on MultiCore 0.3.3 with prkl 1.2.1s2p22. In step 4 that was a start by RETURN in the Config menu, a start by RETURN on the row with the patch as auto config, and a start at power-on.
 
-On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6. On MultiCore 0.3.10 with prkl 1.2.1s2p24 the same steps were walked; it asks "Start full firmware?" after RETURN, and a second RETURN starts prkl.
+On MultiCore 0.3.6 with prkl 1.2.1s2p23, steps 1 and 3 and the start by RETURN in the Config menu were walked. The auto config, the start at power-on and step 6 were not walked on 0.3.6. On MultiCore 0.3.10 with prkl 1.2.1s2p24 the same steps were walked; it asks "Start full firmware?" after RETURN, and a second RETURN starts prkl. On MultiCore 0.4.0 with prkl 1.2.1s2p26, steps 1 and 3 and the start by RETURN in the Config menu were walked.
 
 MultiCore 0.3.3 keeps settings for each firmware it starts. After prkl had run from the `.txp`, MultiCore wrote `update_1.2.1.ue2.settings.bin` beside the official update file on the SD card when it started the next time. prkl's settings were the same before and after.
 
@@ -208,7 +208,7 @@ The `.txp` brings no web page. The machine keeps serving the page that is in its
 
 ### Do not run the FlashPatch on a MultiCore machine
 
-The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3, 0.3.6 and 0.3.10, and both stopped as described.
+The patches were run on machines with MultiCore 0.3.0 RC2, 0.3.0, 0.3.3, 0.3.6, 0.3.10 and 0.4.0, and both stopped as described.
 
 - **MultiCore 0.3.0** writes its recovery program and its record in flash when it is installed, and so does RC3 by its release notes. A fresh installation is protected from the first start.
 - **MultiCore 0.2.1 and 0.3.0 RC2** write the record only some time after their own program has first run. Until then the patches do not see MultiCore and do not stop.
@@ -277,17 +277,17 @@ All of this was measured on one machine, the Commodore 64 Ultimate with the XC7A
 
 Only on machines with the light board. Everything here is by Don Namron ([c64u-led-patch](https://github.com/DonNamron/c64u-led-patch)), made for the official firmware and brought to prkl by them in #5. prkl added the switch, and its own "Green" and "Red" for the power LED stay.
 
-- **What stays the same with "Off":** the lights in every mode, the old settings and what they hold, and the speed of everything else. The firmware file is 42 KB larger and uses 25 KB more memory, and over the REST API the store "Keyboard Lighting" has 22 more settings, also with "Off". If you use a settings file (`.cfg`) or the REST API, "Effects" and "Custom" can be set while the switch is "Off"; they count once it is "On".
-- **What it costs with "On":** the effects are drawn 50 times a second, before all other work. Measured on one machine over the wired network, against the switch "Off":
+- **What stays the same with "Off":** the lights in every mode, the old settings and what they hold, and the speed of disk transfers, REST, the command interface and programs on the C64. In our test an FTP upload was 3% slower than on `1.2.1s2p25` (927 against 958 KB/s), and a download 0.7%. The light code does not take that time: the gap stayed when it was stopped in both versions. The rest of the code now lies at other addresses in memory, and moving the old code alone changed the upload by up to 2%. The firmware file is 42 KB larger and uses 25 KB more memory, and over the REST API the store "Keyboard Lighting" has 22 more settings, also with "Off". If you use a settings file (`.cfg`) or the REST API, "Effects" and "Custom" can be set while the switch is "Off"; they count once it is "On".
+- **What it costs with "On":** the effects are drawn 50 times a second, before all other work. Measured on one machine over the wired network, against the switch "Off" in the same build:
 
   | | Off | "On", old mode | Splash | Heaviest set, with constant typing |
   |---|---|---|---|---|
-  | Short REST answer | 10.9 ms | 10.9 ms | 12.4 ms | 16.4 ms |
-  | FTP upload / download, KB/s | 999 / 1,135 | 990 / 1,135 | 915 / 1,044 | 755 / 853 |
-  | Command interface, commands a second | 1,686 | | 1,537 | 1,236 |
+  | Short REST answer | 10.2 ms | 10.3 ms | 11.8 ms | 16.0 ms |
+  | FTP upload / download, KB/s | 948 / 1,187 | 944 / 1,187 | 865 / 1,089 | 718 / 886 |
+  | Command interface, commands a second | 1,874 | | 1,717 | 1,400 |
 
-  "Splash" costs its 8 % also when no key is pressed. The heaviest set (Phosphor with radius 17, 8 seconds and SID notes) takes about a quarter of the network speed, and is drawn 40 times a second. A custom power LED costs about 1 %. LOAD and SAVE on drive A and on the SoftIEC drive took the same time in all of them, and programs on the C64 ran at the same speed.
-- **Going back to an older prkl:** a stored "Effects" is shown as "Default" and a stored "Custom" as "Follow lighting" there. If you save the keyboard lighting settings with the older version, the switch and everything chosen for the effects are at their defaults when you come back.
+  "Splash" costs its 8 to 9% also when no key is pressed. The heaviest set (Phosphor with radius 17, 8 seconds and SID notes) takes about a quarter of the network speed, and is drawn 40 times a second. A custom power LED costs about 1%. LOAD and SAVE on drive A and on the SoftIEC drive took the same time in all of them, and programs on the C64 ran at the same speed.
+- **Going back to an older prkl:** a stored "Effects" is shown as "Default" and a stored "Custom" as "Follow lighting" there. The official firmware shows "Default" too; it has no setting for the power LED. If you save the keyboard lighting settings with the older version, the switch and everything chosen for the effects are at their defaults when you come back.
 
 ---
 
