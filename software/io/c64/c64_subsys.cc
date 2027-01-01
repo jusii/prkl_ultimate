@@ -603,8 +603,10 @@ int C64_Subsys :: dma_load_raw(File *f)
 static void dma_read_let_run(void)
 {
     ioWrite8(ITU_TIMER, 200);
+    // A task of the same priority that an interrupt wakes, as the command interface is by the C64,
+    // does not get the processor from a loop before the next tick, up to 5 ms later.
     while (ioRead8(ITU_TIMER) > 200 - DMA_READ_RUN_STEPS)
-        ;
+        taskYIELD();
 }
 
 // One stop of a running machine, with the bytes that are copied in it. No other task may run
