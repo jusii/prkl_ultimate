@@ -17,6 +17,9 @@ Tbb = 90
 ; $44 : Ready to receive (not sent to software)
 ; $45 : End of reception (OEI)
 ; $46 : Start of printer data
+; $48 : A JiffyDOS host is going to send bytes
+; $49 : A JiffyDOS host is going to receive bytes, one by one
+; $70-$7F : The host is held between two bytes, see JIFFY_GATE
 ; $47 : Byte transmitted  (we need to know this, because our fifo can get flushed by ATN)
 
 CTRL_ATN_BEGIN     = $41
@@ -26,6 +29,8 @@ CTRL_READY_FOR_RX  = $44
 CTRL_EOI           = $45
 CTRL_JIFFYLOAD     = $46
 CTRL_BYTE_TXED     = $47
+CTRL_JIFFY_LISTEN  = $48
+CTRL_JIFFY_TALK    = $49
 CTRL_TX_DONE       = $5a
 CTRL_RX_DONE       = $5b
 
@@ -182,8 +187,12 @@ _atn_end
 
 
 DO_LISTEN
+            IF NOT JIFFYDOS THEN _listen_next
+            LOAD CTRL_JIFFY_LISTEN
+            PUSHC
+_listen_next
             SUB RECEIVE_BYTE # Pushes the byte, and the end marker after the last one
-            IF NOT EOI THEN DO_LISTEN
+            IF NOT EOI THEN _listen_next
             JUMP _end_of_listen
 _end_of_rx
             # If end flag was received, push end marker to software
@@ -202,6 +211,10 @@ ATN_TURNAROUND
             WAIT FOR Tda
             SET EOI=0
             IF JIFFYLOAD THEN DO_JIFFY_LOAD
+            IF NOT JIFFYDOS THEN _talk_ready
+            LOAD CTRL_JIFFY_TALK
+            PUSHC
+_talk_ready
             LOAD CTRL_READY_FOR_TX  # Tell to the software that it should push data
             PUSHC
             SUB TRANSMIT
@@ -387,8 +400,22 @@ RELEASE
             WAIT FOR 2 us # Allow for rise time
             JUMP reset_vec
 
+JIFFY_GATE
+            LOAD $6E # Software replaces this value to hold the host
+            RET
+
 JIFFY_RX
             IF UPFIFOFULL THEN JIFFY_RX
+            # From DATA=1 on the host sends its bits at fixed times, so the C64 must not be stopped
+            # until the byte is in. Before it, the host waits for DATA without a limit. Software that
+            # wants to stop the C64 closes the gate, and is told when the host stands in front of it.
+            SUB JIFFY_GATE
+            IF DATABYTE IS $6E THEN _jiffy_rx_go
+            PUSHC
+_jiffy_rx_held
+            SUB JIFFY_GATE
+            IF NOT DATABYTE IS $6E THEN _jiffy_rx_held
+_jiffy_rx_go
             SET DATA=1                  # Ready to receive
             WAIT UNTIL CLK=1 # Possibly for a long time
 

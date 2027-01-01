@@ -11,6 +11,7 @@
 #include "pattern.h"
 #include "c64_crt.h"
 #include "c64_subsys.h"
+#include "iec_jiffy_hold.h"
 #include <ctype.h>
 #include "init_function.h"
 #include "userinterface.h"
@@ -642,6 +643,15 @@ static bool a_drive_works(void)
 // With drive_idle, a running machine is read only while no drive works; -1 if one does.
 int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int length, int rw, bool drive_idle)
 {
+#if U64
+    // A JiffyDOS host that sends to the SoftIEC drive waits between two bytes until this is over.
+    struct JiffyHold {
+        bool on;
+        JiffyHold(bool on) : on(on) { if (on) iec_hold_jiffy_host(); }
+        ~JiffyHold() { if (on) iec_release_jiffy_host(); }
+    } jiffy_hold(!c64->isFrozen && !c64->is_stopped());
+    int addressing = 0;
+#endif
     bool i_stopped_it = false;
     if (drive_idle && !c64->is_stopped()) {
         for (int i = 0; a_drive_works(); i++) {
@@ -690,6 +700,19 @@ int C64_Subsys :: dma_load_raw_buffer(uint16_t offset, uint8_t *buffer, int leng
                 if (drive_idle && a_drive_works()) {
                     // Started while the read was going: nothing is returned, not a part.
                     return DMA_READ_DRIVE_BUSY;
+                }
+                if (jiffy_hold.on) {
+                    iec_jiffy_host_turn();
+                }
+                // JiffyDOS is negotiated while a device is addressed, with a pulse that a stopped
+                // C64 can miss. That is over soon; a program that holds ATN for long is not
+                // waited for.
+                if (!iec_is_addressing()) {
+                    addressing = 0;
+                } else if (addressing < 3) {
+                    addressing++;
+                    vTaskDelay(1);
+                    continue;
                 }
                 int n = length - done;
                 if (n > DMA_READ_PIECE) {

@@ -16,6 +16,7 @@ typedef void *QueueHandle_t;
 #include "json.h"
 #include "stream_textlog.h"
 #include "command_intf.h"
+#include "iec_jiffy_hold.h"
 
 #ifndef IECDEBUG
 #define IECDEBUG 0
@@ -67,6 +68,10 @@ typedef void *QueueHandle_t;
 #define CTRL_EOI           0x45
 #define CTRL_JIFFYLOAD     0x46
 #define CTRL_BYTE_TXED     0x47
+#define CTRL_JIFFY_LISTEN  0x48
+#define CTRL_JIFFY_TALK    0x49
+#define CTRL_JIFFY_HELD    0x70 // up to 0x7F: the value the gate was closed with
+#define JIFFY_GATE_OPEN    0x6E
 #define CTRL_TX_DONE       0x5a
 #define CTRL_RX_DONE       0x5b
 #define CTRL_DEV1          0x81
@@ -157,6 +162,24 @@ class IecInterface
     bool jiffy_load;
     int  jiffy_transfer;
 
+    // Holding a JiffyDOS host that sends, see hold_jiffy_host()
+    int  gate_loc;
+    volatile bool in_pass;
+    volatile bool jiffy_listen;
+    volatile bool jiffy_held;
+    volatile bool jiffy_talk;
+    volatile bool talking_now;
+    volatile uint8_t gate_value;
+    int  gate_holds;
+    uint32_t gate_opened;
+    uint32_t gate_closed;
+    volatile uint16_t holds_begun; // counts the times the gate was closed
+    volatile uint16_t holds_seen;  // holds_begun when the task last found the fifo empty, with all handled
+    volatile bool rx_busy;         // the task is handling what it took from the fifo
+    volatile bool normal_host;     // the last bytes came without JiffyDOS
+    bool host_can_be_stopped(uint16_t hold, uint32_t closed);
+    bool jiffy_host_runs(void) { return jiffy_listen || (jiffy_talk && talking_now); }
+
     void get_patch_locations(void);
     void program_processor(void);
     void set_slot_devnum(int slot, uint8_t dev);
@@ -169,6 +192,15 @@ public:
 
     static IecInterface *get_iec_interface(void);
     void run_from_iec(iec_closure_t *c);
+
+    // For software that is going to stop the C64: between these two a JiffyDOS host that sends to
+    // one of our slaves, or receives from it, waits between two bytes.
+    static void hold_jiffy_host(void);
+    static void release_jiffy_host(void);
+    // For long work between the two, while the C64 runs: lets a host that waits go on for a moment
+    static void jiffy_host_turn(void);
+    // True while a host is addressing a device, which is when JiffyDOS is negotiated
+    static bool is_addressing(void);
 
     // Slave management
     int register_slave(IecSlave *slave);
