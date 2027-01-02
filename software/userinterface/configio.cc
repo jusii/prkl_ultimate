@@ -206,31 +206,35 @@ SubsysResultCode_e ConfigIO :: S_restore(SubsysCommand *cmd)
 
 void ConfigIO :: S_write_store_to_file(ConfigStore *st, File *f)
 {
-    ConfigItem *i;
-    char buffer[64]; // should be enough, as it should fit on 40 col screen
-    int len = 0;
+    // No fixed line buffer: a home directory has up to 79 characters, and a colour scheme named in
+    // branding.json any number. The line is written whole, so that it loads back to the same value.
+    mstring line("[");
+    char number[12];
     uint32_t tr;
 
-    len = sprintf(buffer, "[%s]\n", st->store_name.c_str() );
-    if (len) {
-        f->write(buffer, len, &tr);
-    }
+    line += st->store_name;
+    line += "]\n";
+    f->write(line.c_str(), line.length(), &tr);
     for(int n = 0; n < st->items.get_elements(); n++) {
-        i = st->items[n];
-        len = 0;
+        ConfigItem *i = st->items[n];
+        const char *value;
         if ((i->definition->type == CFG_TYPE_STRING) || (i->definition->type == CFG_TYPE_STRFUNC) || (i->definition->type == CFG_TYPE_STRPASS)) {
-            len = sprintf(buffer, "%s=%s\n", i->definition->item_text, i->string);
+            value = i->string;
         } else if(i->definition->type == CFG_TYPE_ENUM) {
-            len = sprintf(buffer, "%s=%s\n", i->definition->item_text, i->definition->items[i->getValue()]);
+            value = i->definition->items[i->getValue()];
         } else if(i->definition->type == CFG_TYPE_VALUE) {
-            len = sprintf(buffer, "%s=%d\n", i->definition->item_text, i->getValue());
+            sprintf(number, "%d", i->getValue());
+            value = number;
+        } else {
+            continue;
         }
-        if (len) {
-            f->write(buffer, len, &tr);
-        }
+        line = i->definition->item_text;
+        line += "=";
+        line += value;
+        line += "\n";
+        f->write(line.c_str(), line.length(), &tr);
     }
-    len = sprintf(buffer, "\n");
-    f->write(buffer, len, &tr);
+    f->write("\n", 1, &tr);
 }
 
 bool ConfigIO :: S_read_from_file(File *f, StreamTextLog *log)

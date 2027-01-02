@@ -24,6 +24,9 @@
  *
  *   4. The colour schemes have other names in a build with the other
  *      BRANDING. Both sets are read; the item's own names come first.
+ *
+ *   5. A value of any length is saved whole. The line buffer once held 64
+ *      bytes, which a long home directory overran.
  */
 
 #include <stdio.h>
@@ -547,7 +550,6 @@ int main(int argc, char **argv)
               !strcmp(scheme_log.getText(), "Line 2: Value 'No Such Scheme' is not a valid choice for item Color Scheme\n"),
               "an unknown name gives the same error line as before and changes nothing");
         MemFile saved;
-        home->set_string(0x01, ""); // the 79 characters from above do not fit the writer's line
         load_choice(ui, "Color Scheme", other_schemes[0], 6, &read_ok, &scheme_log);
         ConfigIO::S_write_to_file(&saved);
         char line[60];
@@ -564,6 +566,58 @@ int main(int argc, char **argv)
         check(ConfigIO::S_find_choice(&scheme_defs[0], other_schemes[4], false) == 4, "and is still found under the other build's name of its place");
         check(ConfigIO::S_find_choice(&scheme_defs[0], own_schemes[4], false) == -1, "its old own name is unknown, as before");
         schemes[4] = own_schemes[4];
+    }
+
+    printf("-- long values are saved whole and load back the same\n");
+    {
+        // "Page top margin (default is 5)" is the longest item name there is, 79 the longest text.
+        static t_cfg_definition long_defs[] = {
+            { 0x01, CFG_TYPE_STRING,  "Home Directory", "%s", NULL, 0, 79, (long int)"" },
+            { 0x02, CFG_TYPE_STRING,  "Page top margin (default is 5)", "%s", NULL, 0, 79, (long int)"" },
+            { 0x03, CFG_TYPE_STRPASS, "Page top margin (default is 6)", "%s", NULL, 0, 79, (long int)"" },
+            { 0x04, CFG_TYPE_VALUE,   "Page top margin (default is 7)", "%d", NULL, -2147483647 - 1, 2147483647, 0 },
+            { 0x05, CFG_TYPE_ENUM,    "Color Scheme", "%s", schemes, 0, 6, 1 },
+            { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 } };
+        ConfigStore *longs = new ConfigStore(NULL, "A Store With A Longer Name Than Any", long_defs, NULL);
+        cm->add_custom_store(longs);
+        char scheme_name[201]; // from a branding.json
+        memset(scheme_name, 'n', 200);
+        scheme_name[200] = 0;
+        schemes[2] = scheme_name;
+        longs->set_string(0x01, long_path);
+        longs->set_string(0x02, long_path);
+        longs->set_string(0x03, long_path);
+        longs->set_value(0x04, -2147483647 - 1);
+        longs->set_value(0x05, 2);
+        MemFile long_out;
+        ConfigIO::S_write_to_file(&long_out);
+        char expected[700];
+        sprintf(expected, "[A Store With A Longer Name Than Any]\nHome Directory=%s\nPage top margin (default is 5)=%s\n"
+                "Page top margin (default is 6)=%s\nPage top margin (default is 7)=-2147483648\nColor Scheme=%s\n\n",
+                long_path, long_path, long_path, scheme_name);
+        check(contains(long_out.text(), expected), "every line of the store is written whole");
+
+        unsigned int longest_line = 0;
+        for (const char *p = expected; *p; p = strchr(p, '\n') + 1) {
+            unsigned int l = (unsigned int)(strchr(p, '\n') - p);
+            if ((l > longest_line) && strncmp(p, "Color Scheme", 12)) {
+                longest_line = l;
+            }
+        }
+        check(longest_line == 110, "the longest line without a scheme name has 110 characters, the reader takes 319");
+
+        longs->set_string(0x01, "");
+        longs->set_string(0x02, "");
+        longs->set_string(0x03, "");
+        longs->set_value(0x04, 0);
+        longs->set_value(0x05, 0);
+        MemFile long_in;
+        StreamTextLog long_in_log(1024);
+        long_in.load(expected);
+        check(ConfigIO::S_read_from_file(&long_in, &long_in_log) && (long_in_log.getLength() == 0), "the saved file loads without a word");
+        check(!strcmp(longs->get_string(0x01), long_path) && !strcmp(longs->get_string(0x02), long_path) && !strcmp(longs->get_string(0x03), long_path)
+              && (longs->get_value(0x04) == -2147483647 - 1) && (longs->get_value(0x05) == 2), "and gives every item the value it had");
+        schemes[2] = own_schemes[2];
     }
 
     printf("\n%d checks, %d failed\n", checks, failures);
