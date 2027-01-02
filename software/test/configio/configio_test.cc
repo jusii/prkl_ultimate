@@ -21,6 +21,9 @@
  *   3. An enum listed in its own order (ConfigItem::setListOrder). The menu,
  *      the +/- keys and REST follow the list order, while the value that is
  *      stored, and the label a .cfg names, stay those of the enum.
+ *
+ *   4. The colour schemes have other names in a build with the other
+ *      BRANDING. Both sets are read; the item's own names come first.
  */
 
 #include <stdio.h>
@@ -30,6 +33,7 @@
 #include "configio.h"
 #include "file.h"
 #include "stream_textlog.h"
+#include "branding.h"
 
 static int checks = 0;
 static int failures = 0;
@@ -129,6 +133,34 @@ static t_cfg_definition sid_defs[] = {
 static t_cfg_definition clock_defs[] = {
     { 0x01, CFG_TYPE_VALUE, "Time Zone", "%d", NULL, -12, 12, 0 },
     { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 } };
+
+/* As in userinterface.cc: the six schemes of the C64 Ultimate, then one more. Not const, because
+   branding.json changes the names. */
+static const char *own_schemes[] = { BRAND_SCHEME_NAMES };
+static const char *other_schemes[] = { OTHER_SCHEME_NAMES };
+static const char *schemes[] = { BRAND_SCHEME_NAMES, "Standard Blue" };
+static const char *short_schemes[] = { "Standard Blue", "Ultimate Black", "C128 Style" };
+
+static t_cfg_definition scheme_defs[] = {
+    { 0x01, CFG_TYPE_ENUM,  "Color Scheme", "%s", schemes, 0, 6, 1 },
+    { 0x02, CFG_TYPE_ENUM,  "Other Item", "%s", schemes, 0, 6, 1 },
+    { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 } };
+
+static t_cfg_definition short_defs[] = {
+    { 0x01, CFG_TYPE_ENUM,  "Color Scheme", "%s", short_schemes, 0, 2, 1 },
+    { CFG_TYPE_END, CFG_TYPE_END, "", "", NULL, 0, 0, 0 } };
+
+/* Loads one line into a store whose item 1 holds 'before'; returns what it holds after that. */
+static int load_choice(ConfigStore *st, const char *item, const char *value, int before, bool *ok, StreamTextLog *log)
+{
+    char text[120];
+    sprintf(text, "[%s]\n%s=%s\n", st->get_store_name(), item, value);
+    MemFile in;
+    in.load(text);
+    st->set_value(0x01, before);
+    *ok = ConfigIO::S_read_from_file(&in, log);
+    return st->get_value(0x01);
+}
 
 static bool contains(const char *haystack, const char *needle)
 {
@@ -478,6 +510,61 @@ int main(int argc, char **argv)
     check(!ConfigIO::S_read_from_file(&long_name_in, &name_log), "a long line without '=' is rejected");
     check(contains(name_log.getText(), "item 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'."),
           "and the item name in the log stops at 40 characters");
+
+    printf("-- the colour schemes under the names of both builds\n");
+    ConfigStore *ui = new ConfigStore(NULL, "Schemes", scheme_defs, NULL);
+    cm->add_custom_store(ui);
+    ConfigStore *small = new ConfigStore(NULL, "Short Schemes", short_defs, NULL);
+    cm->add_custom_store(small);
+    for (int i = 0; i < 6; i++) {
+        char what[100];
+        StreamTextLog scheme_log(1024);
+        bool read_ok;
+        int got = load_choice(ui, "Color Scheme", other_schemes[i], 6, &read_ok, &scheme_log);
+        sprintf(what, "'%s' in a .cfg gives scheme %d, without an error line", other_schemes[i], i);
+        check(read_ok && (got == i) && (scheme_log.getLength() == 0), what);
+        sprintf(what, "'%s' over REST gives scheme %d", other_schemes[i], i);
+        check(ConfigIO::S_find_choice(&scheme_defs[0], other_schemes[i], false) == i, what);
+        got = load_choice(ui, "Color Scheme", own_schemes[i], 6, &read_ok, &scheme_log);
+        sprintf(what, "'%s', the build's own name, still gives scheme %d", own_schemes[i], i);
+        check(read_ok && (got == i) && (ConfigIO::S_find_choice(&scheme_defs[0], own_schemes[i], false) == i), what);
+    }
+#if !BRANDING
+    check((ConfigIO::S_find_choice(&scheme_defs[0], "Commodore Blue", false) == 0) &&
+          (ConfigIO::S_find_choice(&scheme_defs[0], "Commodore 1", false) == 2) &&
+          (ConfigIO::S_find_choice(&scheme_defs[0], "Commodore 2", false) == 3) &&
+          (ConfigIO::S_find_choice(&scheme_defs[0], "Commodore 3", false) == 4) &&
+          (ConfigIO::S_find_choice(&scheme_defs[0], "C128 Style", false) == 5), "the five names of official 1.2.1, spelled out");
+#endif
+    {
+        bool read_ok;
+        StreamTextLog scheme_log(1024);
+        char padded[40];
+        sprintf(padded, "  %s ", other_schemes[3]);
+        check(load_choice(ui, "Color Scheme", padded, 6, &read_ok, &scheme_log) == 3 && read_ok, "spaces around the other name are ignored in a .cfg");
+        check(ConfigIO::S_find_choice(&scheme_defs[0], padded, false) == -1, "but not over REST, as for every other name");
+        check(load_choice(ui, "Color Scheme", "No Such Scheme", 6, &read_ok, &scheme_log) == 6 && !read_ok &&
+              !strcmp(scheme_log.getText(), "Line 2: Value 'No Such Scheme' is not a valid choice for item Color Scheme\n"),
+              "an unknown name gives the same error line as before and changes nothing");
+        MemFile saved;
+        home->set_string(0x01, ""); // the 79 characters from above do not fit the writer's line
+        load_choice(ui, "Color Scheme", other_schemes[0], 6, &read_ok, &scheme_log);
+        ConfigIO::S_write_to_file(&saved);
+        char line[60];
+        sprintf(line, "Color Scheme=%s\n", own_schemes[0]);
+        check(contains(saved.text(), line) && !contains(saved.text(), other_schemes[0]), "a .cfg is saved with the build's own name");
+        check(ConfigIO::S_find_choice(&scheme_defs[1], other_schemes[0], true) == -1, "no other item takes the other names");
+        check(load_choice(small, "Color Scheme", other_schemes[0], 2, &read_ok, &scheme_log) == 2 && !read_ok,
+              "a board with a shorter list of schemes does not take them either");
+
+        // branding.json gave scheme 4 the name that scheme 0 has in the other build
+        schemes[4] = other_schemes[0];
+        check(load_choice(ui, "Color Scheme", other_schemes[0], 6, &read_ok, &scheme_log) == 4 && read_ok &&
+              (ConfigIO::S_find_choice(&scheme_defs[0], other_schemes[0], false) == 4), "a renamed scheme wins over the other build's name");
+        check(ConfigIO::S_find_choice(&scheme_defs[0], other_schemes[4], false) == 4, "and is still found under the other build's name of its place");
+        check(ConfigIO::S_find_choice(&scheme_defs[0], own_schemes[4], false) == -1, "its old own name is unknown, as before");
+        schemes[4] = own_schemes[4];
+    }
 
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -10,6 +10,7 @@
 #include "subsys.h"
 #include "userinterface.h"
 #include "c64.h"
+#include "branding.h"
 
 ConfigIO::ConfigIO()
 {
@@ -354,6 +355,28 @@ static bool equal_ignoring_outer_space(const char *a, const char *b)
     return (la == lb) && (strncasecmp(a, b, la) == 0);
 }
 
+int ConfigIO :: S_find_choice(const t_cfg_definition *def, const char *valuestr, bool outer_space_ignored)
+{
+    static const char *const other_schemes[] = { OTHER_SCHEME_NAMES };
+    const int schemes = sizeof(other_schemes) / sizeof(other_schemes[0]);
+
+    for (int n = def->min; n <= def->max; n++) {
+        if (outer_space_ignored ? equal_ignoring_outer_space(valuestr, def->items[n]) : !strcasecmp(valuestr, def->items[n])) {
+            return n;
+        }
+    }
+    // Only after the names the item has now, which a branding.json may have changed. A board with a
+    // shorter list has other schemes in these places.
+    if ((def->max >= schemes - 1) && !strcmp(def->item_text, "Color Scheme")) {
+        for (int n = 0; n < schemes; n++) {
+            if (outer_space_ignored ? equal_ignoring_outer_space(valuestr, other_schemes[n]) : !strcasecmp(valuestr, other_schemes[n])) {
+                return n;
+            }
+        }
+    }
+    return -1;
+}
+
 t_cfg_line_result ConfigIO :: S_read_store_element(ConfigStore *st, const char *line, int linenr, StreamTextLog *log)
 {
     char itemname[41] = { 0 }; // terminated when no '=' falls within the first 40 characters
@@ -406,7 +429,6 @@ t_cfg_line_result ConfigIO :: S_read_store_element(ConfigStore *st, const char *
     }
 
     // now we know what item should be configured, and how to 'read' the string
-    bool found = false;
     int value = 0;
     if (item->definition->type == CFG_TYPE_VALUE) {
         if (sscanf(valuestr, "%d", &value) != 1) {
@@ -430,20 +452,15 @@ t_cfg_line_result ConfigIO :: S_read_store_element(ConfigStore *st, const char *
         }
     } else if (item->definition->type == CFG_TYPE_ENUM) {
         // this is the most nasty one. Let's just iterate over the possibilities and compare the resulting strings
-        for(int n = item->definition->min; n <= item->definition->max; n++) {
-            if (equal_ignoring_outer_space(valuestr, item->definition->items[n])) {
-                if (n != item->value) {
-                    item->value = n;
-                    st->staleEffect = true;
-                    st->staleFlash = true;
-                }
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
+        value = S_find_choice(item->definition, valuestr, true);
+        if (value < 0) {
             log->format("Line %d: Value '%s' is not a valid choice for item %s\n", linenr, valuestr, item->definition->item_text);
             return CFG_LINE_MALFORMED;
+        }
+        if (value != item->value) {
+            item->value = value;
+            st->staleEffect = true;
+            st->staleFlash = true;
         }
     }
     return CFG_LINE_APPLIED;
