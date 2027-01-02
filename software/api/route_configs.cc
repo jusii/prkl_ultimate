@@ -1,6 +1,7 @@
 #include "routes.h"
 #include "pattern.h"
 #include "config.h"
+#include "configio.h"
 #include "attachment_writer.h"
 
 void emit_store(ConfigStore *st, JSON_Object *pobj, ArgsURI &args)
@@ -64,8 +65,6 @@ void emit_store(ConfigStore *st, JSON_Object *pobj, ArgsURI &args)
 
 bool set_item(ResponseWrapper *resp, ConfigItem *item, const char *valuestr)
 {
-    bool found = false;
-    int value;
     if (item->isDetected()) {
         // What the firmware found is not for a client to change: the supply of a SID socket
         // follows it. The value it already has is accepted, so that a client can write back
@@ -87,17 +86,12 @@ bool set_item(ResponseWrapper *resp, ConfigItem *item, const char *valuestr)
         item->setString(valuestr);
     } else if (item->definition->type == CFG_TYPE_ENUM) {
         // this is the most nasty one. Let's just iterate over the possibilities and compare the resulting strings
-        for(int n = item->definition->min; n <= item->definition->max; n++) {
-            if (strcasecmp(valuestr, item->definition->items[n]) == 0) {
-                item->setValue(n);
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
+        int value = ConfigIO::S_find_choice(item->definition, valuestr, false);
+        if (value < 0) {
             resp->error("Value '%s' is not a valid choice for item %s", valuestr, item->definition->item_text);
             return false;
         }
+        item->setValue(value);
     }
     return true;
 }

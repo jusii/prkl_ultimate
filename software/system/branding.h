@@ -9,13 +9,19 @@
 #ifndef BRANDING_H
 #define BRANDING_H
 
+// The colour schemes of the C64 Ultimate under both names, in the same order. A .cfg file holds the
+// name, so each build also reads the names of the other one: ConfigIO::S_find_choice().
+#define SCHEME_NAMES_COMMODORE   "Commodore Blue", "Ultimate Black", "Commodore 1", "Commodore 2", "Commodore 3", "C128 Style"
+#define SCHEME_NAMES_NEUTRAL     "Retro 64 Blue", "Ultimate Black", "Retro 1", "Retro 2", "Retro 3", "Retro 128 Gray"
+
 #if BRANDING
 
 #define BRAND_PRODUCT_NAME       "C64 Ultimate"
 #define BRAND_HOSTNAME           "C64-Ultimate"
 #define BRAND_LOGO_TITLE_0       "\x14\x15\x17\e1 COMMODORE 64 "
 #define BRAND_LOGO_TITLE_1       "\e6\x18\x16\e2\x19 \eR\e1\x1a ULTIMATE \x1a\er "
-#define BRAND_SCHEME_NAMES       "Commodore Blue", "Ultimate Black", "Commodore 1", "Commodore 2", "Commodore 3", "C128 Style"
+#define BRAND_SCHEME_NAMES       SCHEME_NAMES_COMMODORE
+#define OTHER_SCHEME_NAMES       SCHEME_NAMES_NEUTRAL
 #define BRAND_SEARCH_TITLE       "CommoServe File Search"
 #define BRAND_SEARCH_MENU_ITEM   "COMMOSERVE FILE SEARCH"
 #define BRAND_SEARCH_SERVER      "CommoServe"
@@ -32,7 +38,8 @@
 #define BRAND_HOSTNAME           "64-Ultimate"
 #define BRAND_LOGO_TITLE_0       "\e2    SIXTY FOUR "
 #define BRAND_LOGO_TITLE_1       "  \eR\e1\x1a  ULTIMATE  \x1a\er "
-#define BRAND_SCHEME_NAMES       "Retro 64 Blue", "Ultimate Black", "Retro 1", "Retro 2", "Retro 3", "Retro 128 Gray"
+#define BRAND_SCHEME_NAMES       SCHEME_NAMES_NEUTRAL
+#define OTHER_SCHEME_NAMES       SCHEME_NAMES_COMMODORE
 #define BRAND_SEARCH_TITLE       "Internet File Search"
 #define BRAND_SEARCH_MENU_ITEM   "INTERNET FILE SEARCH"
 #define BRAND_SEARCH_SERVER      "Commercial Server"

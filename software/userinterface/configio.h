@@ -59,6 +59,10 @@ public:
     static SubsysResultCode_e S_load_associated_config(SubsysCommand *cmd);
     static SubsysResultCode_e S_load_associated_config_usr(SubsysCommand *cmd);
 
+    // The value of an enum item that this text names, or -1. Case does not count; spaces around
+    // the text count unless outer_space_ignored.
+    static int S_find_choice(const t_cfg_definition *def, const char *valuestr, bool outer_space_ignored);
+
     // Public so the host test can drive a round trip without a filesystem.
     static void S_write_to_file(File *f);
     static SubsysResultCode_e S_heap_info(SubsysCommand *cmd);
